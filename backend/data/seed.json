@@ -1,0 +1,259 @@
+{
+  "shipments": [
+    {
+      "id": "shipment-001",
+      "barcode": "80001234567890",
+      "originOffice": "620000",
+      "sourceSystem": "DEMO",
+      "processingType": "ACCEPTANCE",
+      "mailType": "Письмо",
+      "mailGroup": "PO",
+      "classification": "STANDARD",
+      "category": "ORDINARY",
+      "rank": "FIRST",
+      "dispatchMethod": "GROUND",
+      "weightGrams": 85,
+      "destinationIndex": "101000",
+      "destinationCountryCode": null,
+      "returnReason": null,
+      "storageExpiryDate": null,
+      "eligibilityStatus": "ELIGIBLE",
+      "status": "ASSIGNED",
+      "containerDirectionId": "DEMO-DIRECTION-01",
+      "invoiceDirectionId": "DEMO-INVOICE-01",
+      "activeContainerId": "container-001",
+      "createdAt": "2026-11-27T08:00:00.000Z",
+      "updatedAt": "2026-11-27T08:15:00.000Z"
+    },
+    {
+      "id": "shipment-002",
+      "barcode": "80001234567891",
+      "originOffice": "620000",
+      "sourceSystem": "DEMO",
+      "processingType": "RETURN",
+      "mailType": "Посылка",
+      "mailGroup": "PK",
+      "classification": "RETURNABLE",
+      "category": "WITH_DECLARED_VALUE",
+      "rank": null,
+      "dispatchMethod": "GROUND",
+      "weightGrams": 1250,
+      "destinationIndex": "400000",
+      "destinationCountryCode": null,
+      "returnReason": "Адресат отсутствует",
+      "storageExpiryDate": null,
+      "eligibilityStatus": "NEEDS_REVIEW",
+      "status": "NEEDS_REVIEW",
+      "containerDirectionId": null,
+      "invoiceDirectionId": null,
+      "activeContainerId": null,
+      "createdAt": "2026-11-27T08:05:00.000Z",
+      "updatedAt": "2026-11-27T08:05:00.000Z"
+    },
+    {
+      "id": "shipment-003",
+      "barcode": "80001234567892",
+      "originOffice": "620000",
+      "sourceSystem": "DEMO",
+      "processingType": "FORWARDING",
+      "mailType": "Посылка",
+      "mailGroup": "PK",
+      "classification": "FORWARD",
+      "category": "ORDINARY",
+      "rank": null,
+      "dispatchMethod": "GROUND",
+      "weightGrams": 2300,
+      "destinationIndex": "620014",
+      "destinationCountryCode": null,
+      "returnReason": null,
+      "storageExpiryDate": null,
+      "eligibilityStatus": "ELIGIBLE",
+      "status": "FOUND",
+      "containerDirectionId": null,
+      "invoiceDirectionId": null,
+      "activeContainerId": null,
+      "createdAt": "2026-11-27T08:10:00.000Z",
+      "updatedAt": "2026-11-27T08:10:00.000Z"
+    }
+  ],
+  "operations": [
+    {
+      "id": "operation-001",
+      "shipmentId": "shipment-001",
+      "operationCode": "ACCEPTED",
+      "operationName": "Принято в отделении",
+      "operationDate": "2026-11-27T07:30:00.000Z",
+      "reason": null,
+      "source": "DEMO",
+      "createdAt": "2026-11-27T07:31:00.000Z"
+    }
+  ],
+  "routingPlans": [
+    {
+      "id": "route-001",
+      "originOffice": "620000",
+      "classification": "STANDARD",
+      "mailType": "Письмо",
+      "category": "ORDINARY",
+      "rank": "FIRST",
+      "dispatchMethod": "GROUND",
+      "destinationCountryCode": null,
+      "destinationIndexFrom": "100000",
+      "destinationIndexTo": "199999",
+      "containerDirectionId": "DEMO-DIRECTION-01",
+      "invoiceDirectionId": "DEMO-INVOICE-01",
+      "isActive": true,
+      "createdAt": "2026-11-27T08:00:00.000Z",
+      "updatedAt": "2026-11-27T08:00:00.000Z"
+    },
+    {
+      "id": "route-002",
+      "originOffice": "620000",
+      "classification": "FORWARD",
+      "mailType": "Посылка",
+      "category": "ORDINARY",
+      "rank": null,
+      "dispatchMethod": "GROUND",
+      "destinationCountryCode": null,
+      "destinationIndexFrom": "620000",
+      "destinationIndexTo": "629999",
+      "containerDirectionId": "DEMO-DIRECTION-02A",
+      "invoiceDirectionId": "DEMO-INVOICE-02A",
+      "isActive": true,
+      "createdAt": "2026-11-27T08:00:00.000Z",
+      "updatedAt": "2026-11-27T08:00:00.000Z"
+    },
+    {
+      "id": "route-003",
+      "originOffice": "620000",
+      "classification": "FORWARD",
+      "mailType": "Посылка",
+      "category": "ORDINARY",
+      "rank": null,
+      "dispatchMethod": "GROUND",
+      "destinationCountryCode": null,
+      "destinationIndexFrom": "620000",
+      "destinationIndexTo": "629999",
+      "containerDirectionId": "DEMO-DIRECTION-02B",
+      "invoiceDirectionId": "DEMO-INVOICE-02B",
+      "isActive": true,
+      "createdAt": "2026-11-27T08:00:00.000Z",
+      "updatedAt": "2026-11-27T08:00:00.000Z"
+    }
+  ],
+  "containers": [
+    {
+      "id": "container-001",
+      "barcode": "CNT-DEMO-001",
+      "originOffice": "620000",
+      "directionId": "DEMO-DIRECTION-01",
+      "containerTypeId": "DEMO-BAG",
+      "containerModelId": "DEMO-BAG-SMALL",
+      "status": "OPEN",
+      "tareWeightGrams": 300,
+      "contentsWeightGrams": 85,
+      "grossWeightGrams": 385,
+      "containerNumber": null,
+      "sealNumber": null,
+      "createdAt": "2026-11-27T08:15:00.000Z",
+      "closedAt": null,
+      "updatedAt": "2026-11-27T08:15:00.000Z"
+    }
+  ],
+  "containerTypes": [
+    {
+      "id": "DEMO-BAG",
+      "name": "Демонстрационная тара",
+      "createdAt": "2026-11-27T08:00:00.000Z",
+      "updatedAt": "2026-11-27T08:00:00.000Z"
+    }
+  ],
+  "containerModels": [
+    {
+      "id": "DEMO-BAG-SMALL",
+      "containerTypeId": "DEMO-BAG",
+      "name": "Демонстрационная малая модель",
+      "tareWeightGrams": 300,
+      "maxWeightGrams": 10000,
+      "createdAt": "2026-11-27T08:00:00.000Z",
+      "updatedAt": "2026-11-27T08:00:00.000Z"
+    }
+  ],
+  "containerItems": [
+    {
+      "id": "item-001",
+      "containerId": "container-001",
+      "shipmentId": "shipment-001",
+      "childContainerId": null,
+      "addedAt": "2026-11-27T08:15:00.000Z",
+      "removedAt": null,
+      "operatorId": null,
+      "source": "DEMO_SEED"
+    }
+  ],
+  "documents": [
+    {
+      "id": "document-001",
+      "documentType": "CONTAINER_LABEL",
+      "documentNumber": "DEMO-LABEL-001",
+      "version": 1,
+      "status": "PRINTED",
+      "containerId": "container-001",
+      "batchId": null,
+      "generatedAt": "2026-11-27T08:30:00.000Z",
+      "content": "{\"demo\":true,\"kind\":\"container-label\"}",
+      "createdAt": "2026-11-27T08:30:00.000Z"
+    },
+    {
+      "id": "document-002",
+      "documentType": "FORM_23A",
+      "documentNumber": "DEMO-23A-001",
+      "version": 1,
+      "status": "PRINTED",
+      "containerId": null,
+      "batchId": "DEMO-BATCH-001",
+      "generatedAt": "2026-11-27T08:31:00.000Z",
+      "content": "{\"demo\":true,\"kind\":\"form-23a\"}",
+      "createdAt": "2026-11-27T08:31:00.000Z"
+    }
+  ],
+  "documentContainers": [
+    {
+      "documentId": "document-002",
+      "containerId": "container-001"
+    }
+  ],
+  "printJobs": [
+    {
+      "id": "print-001",
+      "documentId": "document-001",
+      "attemptNumber": 1,
+      "attemptedAt": "2026-11-27T08:32:00.000Z",
+      "result": "SUCCESS",
+      "errorMessage": null,
+      "operatorId": null,
+      "createdAt": "2026-11-27T08:32:00.000Z"
+    },
+    {
+      "id": "print-002",
+      "documentId": "document-002",
+      "attemptNumber": 1,
+      "attemptedAt": "2026-11-27T08:33:00.000Z",
+      "result": "ERROR",
+      "errorMessage": "Демонстрационная ошибка печати",
+      "operatorId": null,
+      "createdAt": "2026-11-27T08:33:00.000Z"
+    },
+    {
+      "id": "print-003",
+      "documentId": "document-002",
+      "attemptNumber": 2,
+      "attemptedAt": "2026-11-27T08:34:00.000Z",
+      "result": "SUCCESS",
+      "errorMessage": null,
+      "operatorId": null,
+      "createdAt": "2026-11-27T08:34:00.000Z"
+    }
+  ],
+  "auditLogs": []
+}

@@ -1,0 +1,19 @@
+import fs from "node:fs";
+import path from "node:path";
+import { env } from "./config/env.js";
+import { SqliteRepository } from "./repositories/sqliteRepository.js";
+import type { DatabaseSnapshot } from "./repositories/database.types.js";
+
+const seedPath = path.resolve(process.cwd(), "./data/seed.json");
+if (!fs.existsSync(seedPath)) {
+  throw new Error(`Seed file not found: ${seedPath}`);
+}
+
+const seed = JSON.parse(fs.readFileSync(seedPath, "utf8")) as DatabaseSnapshot;
+const repository = new SqliteRepository(env.databaseFile, env.schemaFile);
+try {
+  repository.write(seed);
+  console.log(`Seed data loaded into ${env.databaseFile}`);
+} finally {
+  repository.close();
+}
