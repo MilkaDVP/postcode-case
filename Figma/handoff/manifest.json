@@ -1,0 +1,33 @@
+{
+  "task": "C1",
+  "title": "Макеты ключевых экранов исходящей почты",
+  "files": [
+    {"path":"01-operator-workstation.svg","type":"figma-importable-svg","frame":"Operator workstation, 1920x1200","status":"delivered"},
+    {"path":"handoff/ui-spec.md","type":"design-spec","status":"delivered"},
+    {"path":"handoff/interaction-map.md","type":"flows-and-frame-checklist","status":"delivered"},
+    {"path":"handoff/README.md","type":"scope-and-data-notes","status":"delivered"},
+    {"path":"source/make_svg.py","type":"source","status":"delivered"}
+  ],
+  "backend_alignment": {
+    "seed_shipment": "80001234567890",
+    "seed_container": "CNT-DEMO-001",
+    "originOffice": "620000",
+    "containerDirectionId": "DEMO-DIRECTION-01",
+    "invoiceDirectionId": "DEMO-INVOICE-01",
+    "contentsWeightGrams": 85,
+    "tareWeightGrams": 300,
+    "maxWeightGrams": 10000,
+    "caveat": "B1 lookup/history/PATCH implemented; eligibility/routing/container/document algorithms are future contracts."
+  },
+  "coverage": {
+    "operator_scan": "hero frame",
+    "shipment_card": "hero frame",
+    "eligibility_and_edit": "ui spec + interaction map; additional frame needed",
+    "container_list_and_contents": "hero frame",
+    "routing_errors_and_container_limits": "interaction map; additional frames needed",
+    "container_close": "interaction map; additional frame needed",
+    "documents_and_preview": "interaction map; additional frame needed",
+    "search_and_history": "hero timeline + interaction map; dedicated frame needed",
+    "loading_empty_success_block_warning_error": "ui spec state definitions"
+  }
+}
