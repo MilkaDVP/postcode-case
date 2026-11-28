@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { NavLink, Route, Routes } from 'react-router-dom'
+import DocumentPreview from './documents/Preview'
 import './App.css'
 
 type Shipment = {
@@ -189,7 +190,7 @@ function AppShell() {
             </>
           } />
           <Route path="/containers" element={<Placeholder title="Ёмкости" />} />
-          <Route path="/documents" element={<Placeholder title="Документы" />} />
+          <Route path="/documents" element={<DocumentPreview />} />
           <Route path="/history" element={<Placeholder title="История" />} />
         </Routes>
       </main>
