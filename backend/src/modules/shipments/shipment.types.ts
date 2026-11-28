@@ -28,6 +28,6 @@ export interface Shipment {
 
 export type UpdateShipmentInput = Partial<Pick<Shipment,
   "weightGrams" | "destinationIndex" | "destinationCountryCode" | "mailType" |
-  "classification" | "category" | "rank" | "dispatchMethod" | "processingType"
+  "classification" | "category" | "rank" | "dispatchMethod" | "processingType" | "storageExpiryDate" | "returnReason"
 >>;
 

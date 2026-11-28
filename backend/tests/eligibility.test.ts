@@ -33,3 +33,17 @@ test("eligibility marks forwarding shipment eligible", () => {
   assert.equal(result.status, "ELIGIBLE");
   assert.equal(result.eligible, true);
 });
+
+test("acceptance requires confirmed expiry even with a recorded operation", () => {
+  const shipment = { ...seed.shipments[0]!, activeContainerId: null };
+  const result = checkShipmentEligibility(shipment, seed);
+  assert.equal(result.status, "NEEDS_REVIEW");
+  assert.ok(result.issues.some((issue) => issue.code === "MISSING_STORAGE_EXPIRY"));
+});
+
+test("unknown type and category both block eligibility", () => {
+  const shipment = { ...seed.shipments[2]!, mailType: "???", category: "???" };
+  const result = checkShipmentEligibility(shipment, seed);
+  assert.equal(result.status, "BLOCKED");
+  assert.deepEqual(result.issues.map((issue) => issue.code), ["UNKNOWN_MAIL_TYPE", "UNKNOWN_CATEGORY"]);
+});
