@@ -1,0 +1,27 @@
+.postal-controls { margin-bottom: 20px; }
+.postal-controls select, .postal-controls button { padding: 8px 12px; font: inherit; }
+.postal-controls button { margin-inline-start: 12px; cursor: pointer; }
+.postal-form { background: white; color: #111; padding: 8mm; border: 1px solid #777; font: 10pt/1.35 Arial, sans-serif; overflow-wrap: anywhere; }
+.postal-form h2 { margin: 3mm 0; font-size: 16pt; }
+.postal-form dl { display: grid; grid-template-columns: minmax(20mm, 1fr) 3fr; gap: 1.5mm 3mm; margin: 3mm 0; }
+.postal-form dd { margin: 0; font-weight: bold; }
+.postal-label { width: 100mm; max-width: 100%; min-height: 100mm; padding: 4mm; }
+.postal-label dl { grid-template-columns: 28mm 1fr; }
+.postal-label p { margin: 2mm 0; }
+.postal-barcode { display: block; max-width: 100%; height: auto; }
+.postal-invoice { max-width: 190mm; }
+.postal-invoice table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 9pt; }
+.postal-invoice th, .postal-invoice td { padding: 1.5mm; border: 1px solid #666; text-align: left; }
+.postal-invoice th:first-child { width: 7%; }
+.postal-invoice th:nth-child(2) { width: 26%; }
+.postal-invoice th:last-child { width: 13%; }
+@page { size: A4 portrait; margin: 12mm; }
+@media print {
+  body:has(.postal-preview), .app-shell:has(.postal-preview) { background: white; min-height: 0; }
+  .app-shell:has(.postal-preview) { display: block; }
+  .app-shell:has(.postal-preview) > :not(main), .postal-controls { display: none; }
+  .app-shell main:has(.postal-preview) { display: block; width: auto; max-width: none; margin: 0; padding: 0; }
+  .postal-invoice { border: 0; padding: 0; }
+  .postal-invoice thead { display: table-header-group; }
+  .postal-invoice tr, .postal-invoice footer, .postal-label { break-inside: avoid; }
+}
