@@ -1,12 +1,12 @@
-# API contract: Deadline Radar backend
+# API-контракт PostCode
 
-## Base URL
+## Базовый путь
 
-All endpoints start with `/api`.
+Все endpoint'ы начинаются с `/api`.
 
-## Response format
+## Формат ответа
 
-Success:
+Успех:
 
 ```json
 {
@@ -15,7 +15,7 @@ Success:
 }
 ```
 
-Error:
+Ошибка:
 
 ```json
 {
@@ -28,28 +28,60 @@ Error:
 }
 ```
 
-## Implemented in B1
+## Реализованные endpoint'ы
 
-| Method | Endpoint | Status |
+| Метод | Путь | Назначение |
 |---|---|---|
-| GET | `/api/health` | Implemented |
-| GET | `/api/shipments/:barcode` | Implemented |
-| GET | `/api/shipments/:barcode/operations` | Implemented |
-| PATCH | `/api/shipments/:id` | Implemented |
+| GET | `/api/health` | Состояние сервера |
+| GET | `/api/shipments/:barcode` | Точное получение отправления |
+| GET | `/api/shipments/:barcode/operations` | Последовательность операций отправления |
+| POST | `/api/shipments/:id/eligibility-check` | Проверка допуска к исходящей обработке |
+| PATCH | `/api/shipments/:id` | Корректировка и повторная проверка |
 
 ### GET `/api/shipments/:barcode`
 
-Returns a shipment for an exact barcode. Unknown barcodes return HTTP 404 with `SHIPMENT_NOT_FOUND`.
+Возвращает одну запись по точному ШИ. Неизвестный ШИ возвращает HTTP 404 с кодом `SHIPMENT_NOT_FOUND`.
 
 ### GET `/api/shipments/:barcode/operations`
 
-Returns the shipment's operation history, ordered by `operationDate` ascending. An unknown barcode returns HTTP 404 with `SHIPMENT_NOT_FOUND`.
+Возвращает операции отправления в хронологическом порядке. Неизвестный ШИ возвращает HTTP 404.
+
+### POST `/api/shipments/:id/eligibility-check`
+
+Проводит серверную проверку отправления и сохраняет рассчитанный статус в записи.
+
+Ответ:
+
+```json
+{
+  "success": true,
+  "data": {
+    "shipmentId": "shipment-002",
+    "barcode": "80001234567891",
+    "status": "NEEDS_REVIEW",
+    "eligible": false,
+    "issues": [
+      {
+        "code": "MISSING_LAST_OPERATION",
+        "severity": "WARNING",
+        "reason": "Последняя операция отправления не найдена.",
+        "recommendation": "Получите и проверьте последнюю операцию."
+      }
+    ],
+    "checkedAt": "2026-11-28T10:30:05.443Z"
+  }
+}
+```
+
+Возможные статусы:
+
+- `ELIGIBLE` — включение разрешено;
+- `BLOCKED` — есть критическая причина блокировки;
+- `NEEDS_REVIEW` — требуется ручная проверка исправимых замечаний.
 
 ### PATCH `/api/shipments/:id`
 
-Accepts only the fields declared in `UpdateShipmentInput`; request bodies are validated with Zod and unknown fields return HTTP 422. `weightGrams` must be a non-negative integer. Significant changes are rejected with HTTP 409 while the shipment is actively assigned to a container; B1 does not implement container removal or route recalculation.
-
-Example:
+Принимает только поля `UpdateShipmentInput`. Тело проверяется Zod-схемой и не допускает неизвестных полей.
 
 ```json
 {
@@ -58,23 +90,18 @@ Example:
 }
 ```
 
-### Shared data model
+После сохранения изменения автоматически запускается проверка допуска. Изменение отправления, которое уже назначено активной ёмкости, отклоняется HTTP 409 с кодом `SHIPMENT_ASSIGNED`.
 
-The canonical TypeScript fields and SQL columns use `camelCase`. The SQLite schema is `database/schema.sql`. It defines real foreign keys and constraints for unique shipment barcodes, non-negative integer weights, gross-weight consistency, model tare/max weights, exclusive container-item target, a single active container membership per shipment/container, document/print history, and model/type compatibility.
+## Согласование формата
 
-Nullable model fields are represented as `T | null` and stored as SQL `NULL`. Route records preserve destination index boundaries as strings; B1 does not implement range matching.
+В API используются `camelCase` имена и канонические enum-значения. Типы frontend и backend совпадают через общие TypeScript-интерфейсы.
 
-`GET /api/shipments/:barcode/operations` exposes the `Shipment 1:N ShipmentOperation` relation. Remaining entity relations are stored as SQL foreign keys, with `documentContainers` as a junction table for documents associated with multiple containers. `batchId` and audit object references are intentionally scalar because no Batch model exists and audit targets are polymorphic.
+Модель отправления включает поля обязательных атрибутов, статус допуска, статус обработки, направления ёмкости и накладной и активную ёмкость.
 
-The synthetic seed includes one route candidate for `shipment-001`, none for `shipment-002`, and two for `shipment-003`; an open container with an active shipment item; and documents with successful, failed, and retry print records. Seed rows demonstrate input cases only; no routing or printing algorithm is executed.
+## Контрактные endpoint'ы для следующих задач
 
-## Contracted for later tasks
-
-The following endpoints are part of the shared frontend/backend contract but are not implemented in B1:
-
-| Method | Endpoint | Future task |
+| Метод | Путь | Задача |
 |---|---|---|
-| POST | `/api/shipments/:id/eligibility-check` | B3 |
 | POST | `/api/routing/resolve` | B4 |
 | GET | `/api/containers` | B5 |
 | POST | `/api/containers/auto-assign` | B5 |
@@ -88,6 +115,3 @@ The following endpoints are part of the shared frontend/backend contract but are
 | GET | `/api/documents/:id` | B7 |
 | POST | `/api/documents/:id/print-attempts` | B7 |
 | POST | `/api/dispatch` | B8 |
-
-Types for all entities and these contracts are exported from `src/modules` and `src/shared/types/contract.types.ts`.
-

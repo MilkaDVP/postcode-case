@@ -3,6 +3,9 @@ import { z } from "zod";
 import { SqliteRepository } from "../repositories/sqliteRepository.js";
 import { env } from "../config/env.js";
 import { AppError } from "../shared/errors/AppError.js";
+import type { DatabaseSnapshot } from "../repositories/database.types.js";
+import type { Shipment } from "../modules/shipments/shipment.types.js";
+import type { EligibilityIssue, EligibilityResult } from "../modules/shipments/eligibility.types.js";
 
 const repository = new SqliteRepository(env.databaseFile, env.schemaFile);
 export const shipmentsRouter = Router();
@@ -20,6 +23,83 @@ const updateShipmentSchema = z.object({
 }).strict().refine((value) => Object.keys(value).length > 0, {
   message: "Передайте хотя бы одно поле для изменения",
 });
+
+function addIssue(
+  issues: EligibilityIssue[],
+  code: string,
+  severity: EligibilityIssue["severity"],
+  reason: string,
+  recommendation: string,
+) {
+  issues.push({ code, severity, reason, recommendation });
+}
+
+export function checkShipmentEligibility(shipment: Shipment, data: DatabaseSnapshot): EligibilityResult {
+  const issues: EligibilityIssue[] = [];
+
+  if (!shipment.originOffice.trim()) {
+    addIssue(issues, "MISSING_ORIGIN_OFFICE", "BLOCKED", "Не указано ОПС обработки.", "Укажите ОПС обработки.");
+  }
+  if (!shipment.mailType.trim()) {
+    addIssue(issues, "MISSING_MAIL_TYPE", "BLOCKED", "Не указан вид отправления.", "Укажите вид отправления.");
+  }
+  if (!shipment.classification.trim()) {
+    addIssue(issues, "MISSING_CLASSIFICATION", "BLOCKED", "Не указана классификация отправления.", "Укажите классификацию.");
+  }
+  if (!shipment.category.trim()) {
+    addIssue(issues, "MISSING_CATEGORY", "BLOCKED", "Не указана категория отправления.", "Укажите категорию.");
+  }
+  if (!shipment.dispatchMethod.trim()) {
+    addIssue(issues, "MISSING_DISPATCH_METHOD", "BLOCKED", "Не указан способ пересылки.", "Укажите способ пересылки.");
+  }
+  if (!Number.isInteger(shipment.weightGrams) || shipment.weightGrams <= 0) {
+    addIssue(issues, "INVALID_WEIGHT", "BLOCKED", "Масса отправления отсутствует или указана некорректно.", "Укажите положительную массу в граммах.");
+  }
+  if (!shipment.destinationIndex && !shipment.destinationCountryCode) {
+    addIssue(issues, "MISSING_DESTINATION", "WARNING", "Не указаны индекс или страна назначения.", "Уточните направление назначения.");
+  }
+
+  if (!["ACCEPTANCE", "RETURN", "FORWARDING"].includes(shipment.processingType)) {
+    addIssue(issues, "INVALID_PROCESSING_TYPE", "BLOCKED", "Вид обработки отправления не поддерживается.", "Выберите приём, возврат или досыл.");
+  }
+
+  if (shipment.processingType === "RETURN" && !shipment.returnReason?.trim()) {
+    addIssue(issues, "MISSING_RETURN_REASON", "WARNING", "Для возврата не указана причина.", "Укажите причину возврата.");
+  }
+
+  if (shipment.processingType === "ACCEPTANCE" && shipment.storageExpiryDate) {
+    const expiry = Date.parse(shipment.storageExpiryDate);
+    if (Number.isNaN(expiry)) {
+      addIssue(issues, "INVALID_STORAGE_EXPIRY", "WARNING", "Дата окончания срока хранения указана некорректно.", "Проверьте дату срока хранения.");
+    } else if (expiry > Date.now()) {
+      addIssue(issues, "STORAGE_NOT_EXPIRED", "WARNING", "Срок хранения отправления ещё не истёк.", "Проверьте допустимость включения в исходящую почту.");
+    }
+  }
+
+  const latestOperation = data.operations
+    .filter((operation) => operation.shipmentId === shipment.id)
+    .sort((left, right) => right.operationDate.localeCompare(left.operationDate))[0];
+  if ((shipment.processingType === "ACCEPTANCE" || shipment.processingType === "RETURN") && !latestOperation) {
+    addIssue(issues, "MISSING_LAST_OPERATION", "WARNING", "Последняя операция отправления не найдена.", "Получите и проверьте последнюю операцию.");
+  }
+
+  if (shipment.activeContainerId) {
+    addIssue(issues, "ALREADY_ASSIGNED", "BLOCKED", "Отправление уже включено в активную ёмкость.", "Исключите его из ёмкости перед повторной обработкой.");
+  }
+
+  const blocked = issues.some((issue) => issue.severity === "BLOCKED");
+  const reviewRequired = issues.some((issue) => issue.severity === "WARNING");
+  const status: EligibilityResult["status"] = blocked ? "BLOCKED" : reviewRequired ? "NEEDS_REVIEW" : "ELIGIBLE";
+
+  return {
+    shipmentId: shipment.id,
+    barcode: shipment.barcode,
+    status,
+    eligible: status === "ELIGIBLE",
+    issues,
+    checkedAt: new Date().toISOString(),
+  };
+}
 
 shipmentsRouter.get("/:barcode/operations", (req, res) => {
   const data = repository.read();
@@ -39,6 +119,26 @@ shipmentsRouter.get("/:barcode", (req, res) => {
     throw new AppError("SHIPMENT_NOT_FOUND", "Отправление с указанным ШИ не найдено", 404);
   }
   res.json({ success: true, data: shipment });
+});
+
+shipmentsRouter.post("/:id/eligibility-check", (req, res) => {
+  const data = repository.read();
+  const shipment = data.shipments.find((item) => item.id === req.params.id);
+  if (!shipment) {
+    throw new AppError("SHIPMENT_NOT_FOUND", "Отправление не найдено", 404);
+  }
+
+  const result = checkShipmentEligibility(shipment, data);
+  shipment.eligibilityStatus = result.status;
+  shipment.status = result.status === "ELIGIBLE"
+    ? (shipment.activeContainerId ? "ASSIGNED" : "VERIFIED")
+    : result.status === "BLOCKED"
+      ? "BLOCKED"
+      : "NEEDS_REVIEW";
+  shipment.updatedAt = result.checkedAt;
+  repository.write(data);
+
+  res.json({ success: true, data: result });
 });
 
 shipmentsRouter.patch("/:id", (req, res) => {
@@ -63,6 +163,14 @@ shipmentsRouter.patch("/:id", (req, res) => {
 
   Object.assign(shipment, input);
   shipment.updatedAt = new Date().toISOString();
+  const result = checkShipmentEligibility(shipment, data);
+  shipment.eligibilityStatus = result.status;
+  shipment.status = result.status === "ELIGIBLE"
+    ? "VERIFIED"
+    : result.status === "BLOCKED"
+      ? "BLOCKED"
+      : "NEEDS_REVIEW";
+  shipment.updatedAt = result.checkedAt;
   repository.write(data);
   res.json({ success: true, data: shipment });
 });

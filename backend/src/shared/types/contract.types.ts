@@ -9,6 +9,7 @@ export type GetShipmentResponse = ApiSuccess<Shipment>;
 export type GetShipmentOperationsResponse = ApiSuccess<ShipmentOperation[]>;
 export type PatchShipmentRequest = UpdateShipmentInput;
 export type PatchShipmentResponse = ApiSuccess<Shipment>;
+export type EligibilityCheckResponse = ApiSuccess<import("../../modules/shipments/eligibility.types.js").EligibilityResult>;
 export type ResolveRoutingResponse = ApiSuccess<RoutingResolution>;
 export type ResolveRoutingRequestContract = ResolveRoutingRequest;
 export type GetContainerResponse = ApiSuccess<Container & { items: ContainerItem[] }>;

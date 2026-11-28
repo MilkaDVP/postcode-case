@@ -7,7 +7,7 @@ healthRouter.get("/", (_req, res) => {
     success: true,
     data: {
       status: "ok",
-      service: "deadline-radar-backend",
+      service: "postcode-backend",
       timestamp: new Date().toISOString(),
     },
   });

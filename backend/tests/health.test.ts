@@ -34,7 +34,7 @@ test("seed is reproducible", () => {
 });
 
 test("SQLite schema enforces foreign keys and single active shipment assignment", () => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "deadline-radar-"));
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "postcode-"));
   const repository = new SqliteRepository(
     path.join(directory, "test.sqlite"),
     path.resolve(process.cwd(), "database/schema.sql"),

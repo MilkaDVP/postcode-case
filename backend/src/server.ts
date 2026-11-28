@@ -3,5 +3,5 @@ import { env } from "./config/env.js";
 
 const app = createApp();
 app.listen(env.port, env.host, () => {
-  console.log(`Deadline Radar backend listening on http://${env.host}:${env.port}`);
+  console.log(`PostCode backend listening on http://${env.host}:${env.port}`);
 });
