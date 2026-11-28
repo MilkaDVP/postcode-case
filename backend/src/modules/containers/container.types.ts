@@ -32,6 +32,8 @@ export interface ContainerItem {
 export interface ContainerType {
   id: string;
   name: string;
+  compatibleMailGroups: string[];
+  compatibleMailTypes: string[];
   createdAt: string;
   updatedAt: string;
 }

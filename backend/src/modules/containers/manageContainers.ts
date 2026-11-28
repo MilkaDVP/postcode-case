@@ -1,0 +1,322 @@
+import { randomUUID } from "node:crypto";
+import type { DatabaseSnapshot } from "../../repositories/database.types.js";
+import { AppError } from "../../shared/errors/AppError.js";
+import { checkShipmentEligibility } from "../../routes/shipments.js";
+import { saveShipmentRouting } from "../routing/resolveRouting.js";
+import type { Container, ContainerItem } from "./container.types.js";
+import type { Shipment } from "../shipments/shipment.types.js";
+
+export interface CreateContainerInput {
+  originOffice: string;
+  directionId: string;
+  containerTypeId: string;
+  containerModelId: string;
+  barcode?: string;
+}
+
+function assertCompatible(data: DatabaseSnapshot, containerTypeId: string, shipment: Shipment): void {
+  const containerType = data.containerTypes.find((item) => item.id === containerTypeId);
+  if (!containerType) {
+    throw new AppError("CONTAINER_TYPE_NOT_FOUND", "Тип ёмкости не найден", 404);
+  }
+  const groupAllowed = containerType.compatibleMailGroups.length === 0
+    || (shipment.mailGroup !== null && containerType.compatibleMailGroups.includes(shipment.mailGroup));
+  const typeAllowed = containerType.compatibleMailTypes.length === 0
+    || containerType.compatibleMailTypes.includes(shipment.mailType);
+  if (!groupAllowed || !typeAllowed) {
+    throw new AppError(
+      "INCOMPATIBLE_SHIPMENT",
+      "Группа или вид отправления несовместимы с типом ёмкости",
+      409,
+      {
+        containerTypeId,
+        mailGroup: shipment.mailGroup,
+        mailType: shipment.mailType,
+        compatibleMailGroups: containerType.compatibleMailGroups,
+        compatibleMailTypes: containerType.compatibleMailTypes,
+      },
+    );
+  }
+}
+
+function assertEligibleAndRouted(data: DatabaseSnapshot, shipment: Shipment): void {
+  const activeMembership = data.containerItems.some((item) =>
+    item.shipmentId === shipment.id && item.removedAt === null);
+  if (shipment.activeContainerId !== null || activeMembership) {
+    throw new AppError("SHIPMENT_ALREADY_ASSIGNED", "Отправление уже включено в активную ёмкость", 409);
+  }
+  const eligibility = checkShipmentEligibility(shipment, data);
+  if (eligibility.status !== "ELIGIBLE") {
+    throw new AppError(
+      "SHIPMENT_NOT_ELIGIBLE",
+      "Отправление нельзя включить: проверка допуска не пройдена",
+      409,
+      eligibility,
+    );
+  }
+  const routing = saveShipmentRouting(shipment, shipment.originOffice, data);
+  if (routing.status !== "RESOLVED") {
+    throw new AppError(
+      routing.status === "AMBIGUOUS" ? "ROUTE_AMBIGUOUS" : "ROUTE_NOT_FOUND",
+      routing.message ?? "Не удалось определить маршрут отправления",
+      409,
+      routing,
+    );
+  }
+}
+
+function contentsWeight(data: DatabaseSnapshot, containerId: string): number {
+  return data.containerItems
+    .filter((item) => item.containerId === containerId && item.removedAt === null)
+    .reduce((total, item) => {
+      if (item.shipmentId !== null) {
+        return total + (data.shipments.find((shipment) => shipment.id === item.shipmentId)?.weightGrams ?? 0);
+      }
+      if (item.childContainerId !== null) {
+        return total + (data.containers.find((container) => container.id === item.childContainerId)?.grossWeightGrams ?? 0);
+      }
+      return total;
+    }, 0);
+}
+
+function refreshContainerWeight(container: Container, data: DatabaseSnapshot, now: string): void {
+  container.contentsWeightGrams = contentsWeight(data, container.id);
+  container.grossWeightGrams = container.tareWeightGrams + container.contentsWeightGrams;
+  container.updatedAt = now;
+}
+
+function createContainerRecord(
+  data: DatabaseSnapshot,
+  input: CreateContainerInput,
+  now: string,
+): Container {
+  if (input.barcode && data.containers.some((container) => container.barcode === input.barcode)) {
+    throw new AppError("CONTAINER_BARCODE_IN_USE", "Штрихкод ёмкости уже используется", 409);
+  }
+  const containerType = data.containerTypes.find((item) => item.id === input.containerTypeId);
+  if (!containerType) {
+    throw new AppError("CONTAINER_TYPE_NOT_FOUND", "Тип ёмкости не найден", 404);
+  }
+  const model = data.containerModels.find((item) => item.id === input.containerModelId);
+  if (!model || model.containerTypeId !== containerType.id) {
+    throw new AppError("CONTAINER_MODEL_NOT_FOUND", "Модель ёмкости не найдена для указанного типа", 422);
+  }
+
+  const id = randomUUID();
+  const container: Container = {
+    id,
+    barcode: input.barcode ?? `CNT-${id}`,
+    originOffice: input.originOffice,
+    directionId: input.directionId,
+    containerTypeId: containerType.id,
+    containerModelId: model.id,
+    status: "OPEN",
+    tareWeightGrams: model.tareWeightGrams,
+    contentsWeightGrams: 0,
+    grossWeightGrams: model.tareWeightGrams,
+    containerNumber: null,
+    sealNumber: null,
+    createdAt: now,
+    closedAt: null,
+    updatedAt: now,
+  };
+  data.containers.push(container);
+  data.auditLogs.push({
+    id: randomUUID(),
+    eventType: "CREATED",
+    objectType: "CONTAINER",
+    objectId: container.id,
+    occurredAt: now,
+    source: "API",
+    changes: null,
+    description: "Создана открытая ёмкость",
+  });
+  return container;
+}
+
+function addShipmentItem(
+  data: DatabaseSnapshot,
+  shipment: Shipment,
+  container: Container,
+  now: string,
+  operatorId: string | null,
+): ContainerItem {
+  const item: ContainerItem = {
+    id: randomUUID(),
+    containerId: container.id,
+    shipmentId: shipment.id,
+    childContainerId: null,
+    addedAt: now,
+    removedAt: null,
+    operatorId,
+    source: "OPERATOR",
+  };
+  data.containerItems.push(item);
+  shipment.activeContainerId = container.id;
+  shipment.containerDirectionId = container.directionId;
+  shipment.status = "ASSIGNED";
+  shipment.eligibilityStatus = "ELIGIBLE";
+  shipment.updatedAt = now;
+  refreshContainerWeight(container, data, now);
+  data.auditLogs.push({
+    id: randomUUID(),
+    eventType: "UPDATED",
+    objectType: "CONTAINER",
+    objectId: container.id,
+    occurredAt: now,
+    source: "API",
+    changes: JSON.stringify({ addedShipmentId: shipment.id }),
+    description: "Отправление включено в ёмкость",
+  });
+  return item;
+}
+
+export function createContainer(data: DatabaseSnapshot, input: CreateContainerInput, now = new Date().toISOString()) {
+  return createContainerRecord(data, input, now);
+}
+
+export function autoAssignShipment(
+  data: DatabaseSnapshot,
+  shipmentId: string,
+  operatorId: string | null = null,
+  now = new Date().toISOString(),
+): { container: Container; item: ContainerItem; created: boolean } {
+  const shipment = data.shipments.find((item) => item.id === shipmentId);
+  if (!shipment) throw new AppError("SHIPMENT_NOT_FOUND", "Отправление не найдено", 404);
+  assertEligibleAndRouted(data, shipment);
+
+  const compatibleModels = data.containerModels
+    .filter((model) => {
+      const containerType = data.containerTypes.find((item) => item.id === model.containerTypeId);
+      if (!containerType) return false;
+      const groupAllowed = containerType.compatibleMailGroups.length === 0
+        || (shipment.mailGroup !== null && containerType.compatibleMailGroups.includes(shipment.mailGroup));
+      const typeAllowed = containerType.compatibleMailTypes.length === 0
+        || containerType.compatibleMailTypes.includes(shipment.mailType);
+      return groupAllowed && typeAllowed && model.maxWeightGrams >= model.tareWeightGrams + shipment.weightGrams;
+    })
+    .sort((left, right) => left.maxWeightGrams - right.maxWeightGrams || left.id.localeCompare(right.id));
+
+  if (compatibleModels.length === 0) {
+    const typeCompatible = data.containerTypes.some((type) => {
+      const groupAllowed = type.compatibleMailGroups.length === 0
+        || (shipment.mailGroup !== null && type.compatibleMailGroups.includes(shipment.mailGroup));
+      const typeAllowed = type.compatibleMailTypes.length === 0
+        || type.compatibleMailTypes.includes(shipment.mailType);
+      return groupAllowed && typeAllowed;
+    });
+    throw new AppError(
+      typeCompatible ? "CONTAINER_WEIGHT_EXCEEDED" : "NO_COMPATIBLE_CONTAINER",
+      typeCompatible
+        ? "Масса отправления превышает возможности доступных моделей ёмкостей"
+        : "Нет типа ёмкости, совместимого с отправлением",
+      409,
+    );
+  }
+
+  const compatibleModelIds = new Set(compatibleModels.map((model) => model.id));
+  const openContainer = data.containers
+    .filter((container) =>
+      container.status === "OPEN"
+      && container.originOffice === shipment.originOffice
+      && container.directionId === shipment.containerDirectionId
+      && compatibleModelIds.has(container.containerModelId))
+    .sort((left, right) => left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id))
+    .find((container) => {
+      const model = compatibleModels.find((item) => item.id === container.containerModelId)!;
+      return container.tareWeightGrams + contentsWeight(data, container.id) + shipment.weightGrams
+        <= model.maxWeightGrams;
+    });
+
+  let container = openContainer;
+  let created = false;
+  if (!container) {
+    const model = compatibleModels[0]!;
+    const containerType = data.containerTypes.find((item) => item.id === model.containerTypeId)!;
+    container = createContainerRecord(data, {
+      originOffice: shipment.originOffice,
+      directionId: shipment.containerDirectionId!,
+      containerTypeId: containerType.id,
+      containerModelId: model.id,
+    }, now);
+    created = true;
+  }
+
+  const item = addShipmentItem(data, shipment, container, now, operatorId);
+  return { container, item, created };
+}
+
+export function addShipmentToContainer(
+  data: DatabaseSnapshot,
+  containerId: string,
+  shipmentId: string,
+  operatorId: string | null = null,
+  now = new Date().toISOString(),
+): { container: Container; item: ContainerItem } {
+  const container = data.containers.find((item) => item.id === containerId);
+  if (!container) throw new AppError("CONTAINER_NOT_FOUND", "Ёмкость не найдена", 404);
+  if (container.status !== "OPEN") {
+    throw new AppError("CONTAINER_NOT_OPEN", "Добавление допускается только в открытую ёмкость", 409);
+  }
+  const shipment = data.shipments.find((item) => item.id === shipmentId);
+  if (!shipment) throw new AppError("SHIPMENT_NOT_FOUND", "Отправление не найдено", 404);
+  assertEligibleAndRouted(data, shipment);
+  if (container.originOffice !== shipment.originOffice
+    || container.directionId !== shipment.containerDirectionId) {
+    throw new AppError("CONTAINER_DIRECTION_MISMATCH", "Направление ёмкости не совпадает с маршрутом отправления", 409);
+  }
+  assertCompatible(data, container.containerTypeId, shipment);
+
+  const model = data.containerModels.find((item) => item.id === container.containerModelId);
+  if (!model) throw new AppError("CONTAINER_MODEL_NOT_FOUND", "Модель ёмкости не найдена", 500);
+  const nextGrossWeight = container.tareWeightGrams + contentsWeight(data, container.id) + shipment.weightGrams;
+  if (nextGrossWeight > model.maxWeightGrams) {
+    throw new AppError("CONTAINER_WEIGHT_EXCEEDED", "Добавление превысит предельную массу ёмкости", 409, {
+      currentGrossWeightGrams: container.tareWeightGrams + contentsWeight(data, container.id),
+      shipmentWeightGrams: shipment.weightGrams,
+      maxWeightGrams: model.maxWeightGrams,
+    });
+  }
+
+  return { container, item: addShipmentItem(data, shipment, container, now, operatorId) };
+}
+
+export function removeContainerItem(
+  data: DatabaseSnapshot,
+  containerId: string,
+  itemId: string,
+  now = new Date().toISOString(),
+): ContainerItem {
+  const container = data.containers.find((item) => item.id === containerId);
+  if (!container) throw new AppError("CONTAINER_NOT_FOUND", "Ёмкость не найдена", 404);
+  if (container.status !== "OPEN") {
+    throw new AppError("CONTAINER_NOT_OPEN", "Изменение допускается только в открытой ёмкости", 409);
+  }
+  const item = data.containerItems.find((candidate) =>
+    candidate.id === itemId
+    && candidate.containerId === containerId
+    && candidate.removedAt === null);
+  if (!item) throw new AppError("CONTAINER_ITEM_NOT_FOUND", "Активное вложение не найдено", 404);
+
+  item.removedAt = now;
+  if (item.shipmentId !== null) {
+    const shipment = data.shipments.find((candidate) => candidate.id === item.shipmentId);
+    if (shipment) {
+      shipment.activeContainerId = null;
+      shipment.status = shipment.eligibilityStatus === "ELIGIBLE" ? "VERIFIED" : "NEEDS_REVIEW";
+      shipment.updatedAt = now;
+    }
+  }
+  refreshContainerWeight(container, data, now);
+  data.auditLogs.push({
+    id: randomUUID(),
+    eventType: "UPDATED",
+    objectType: "CONTAINER",
+    objectId: container.id,
+    occurredAt: now,
+    source: "API",
+    changes: JSON.stringify({ removedItemId: item.id }),
+    description: "Вложение исключено из ёмкости",
+  });
+  return item;
+}

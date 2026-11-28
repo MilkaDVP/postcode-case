@@ -20,6 +20,13 @@ export class SqliteRepository {
     this.database.exec("PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON");
     const resolvedSchemaFile = path.resolve(process.cwd(), schemaFile);
     this.database.exec(fs.readFileSync(resolvedSchemaFile, "utf8"));
+    const containerTypeColumns = this.database.prepare("PRAGMA table_info(containerTypes)").all() as { name: string }[];
+    if (!containerTypeColumns.some((column) => column.name === "compatibleMailGroups")) {
+      this.database.exec("ALTER TABLE containerTypes ADD COLUMN compatibleMailGroups TEXT NOT NULL DEFAULT '[]'");
+    }
+    if (!containerTypeColumns.some((column) => column.name === "compatibleMailTypes")) {
+      this.database.exec("ALTER TABLE containerTypes ADD COLUMN compatibleMailTypes TEXT NOT NULL DEFAULT '[]'");
+    }
   }
 
   private rows<T>(table: string): T[] {
@@ -35,7 +42,11 @@ export class SqliteRepository {
         isActive: row.isActive === 1,
       })) as unknown as DatabaseSnapshot["routingPlans"],
       containers: this.rows("containers"),
-      containerTypes: this.rows("containerTypes"),
+      containerTypes: this.rows<Row>("containerTypes").map((row) => ({
+        ...row,
+        compatibleMailGroups: JSON.parse(String(row.compatibleMailGroups ?? "[]")) as string[],
+        compatibleMailTypes: JSON.parse(String(row.compatibleMailTypes ?? "[]")) as string[],
+      })) as unknown as DatabaseSnapshot["containerTypes"],
       containerModels: this.rows("containerModels"),
       containerItems: this.rows("containerItems"),
       documents: this.rows("documents"),
@@ -66,8 +77,15 @@ export class SqliteRepository {
       this.insertMany("routingPlans",
         "id, originOffice, classification, mailType, category, rank, dispatchMethod, destinationCountryCode, destinationIndexFrom, destinationIndexTo, containerDirectionId, invoiceDirectionId, isActive, createdAt, updatedAt",
         snapshot.routingPlans.map((item) => [item.id, item.originOffice, item.classification, item.mailType, item.category, item.rank, item.dispatchMethod, item.destinationCountryCode, item.destinationIndexFrom, item.destinationIndexTo, item.containerDirectionId, item.invoiceDirectionId, Number(item.isActive), item.createdAt, item.updatedAt]));
-      this.insertMany("containerTypes", "id, name, createdAt, updatedAt",
-        snapshot.containerTypes.map((item) => [item.id, item.name, item.createdAt, item.updatedAt]));
+      this.insertMany("containerTypes", "id, name, compatibleMailGroups, compatibleMailTypes, createdAt, updatedAt",
+        snapshot.containerTypes.map((item) => [
+          item.id,
+          item.name,
+          JSON.stringify(item.compatibleMailGroups),
+          JSON.stringify(item.compatibleMailTypes),
+          item.createdAt,
+          item.updatedAt,
+        ]));
       this.insertMany("containerModels", "id, containerTypeId, name, tareWeightGrams, maxWeightGrams, createdAt, updatedAt",
         snapshot.containerModels.map((item) => [item.id, item.containerTypeId, item.name, item.tareWeightGrams, item.maxWeightGrams, item.createdAt, item.updatedAt]));
       this.insertMany("containers",

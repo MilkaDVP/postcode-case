@@ -1,7 +1,9 @@
 import express from "express";
 import cors from "cors";
 import { healthRouter } from "./routes/health.js";
+import { routingRouter } from "./routes/routing.js";
 import { shipmentsRouter } from "./routes/shipments.js";
+import { containersRouter } from "./routes/containers.js";
 import { errorHandler, notFoundHandler } from "./shared/middleware/errors.js";
 
 export function createApp() {
@@ -10,7 +12,9 @@ export function createApp() {
   app.use(express.json({ limit: "1mb" }));
 
   app.use("/api/health", healthRouter);
+  app.use("/api/routing", routingRouter);
   app.use("/api/shipments", shipmentsRouter);
+  app.use("/api/containers", containersRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

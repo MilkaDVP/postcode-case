@@ -17,7 +17,7 @@
     "contentsWeightGrams": 85,
     "tareWeightGrams": 300,
     "maxWeightGrams": 10000,
-    "caveat": "B1 lookup/history/PATCH implemented; eligibility/routing/container/document algorithms are future contracts."
+    "caveat": "B1/B3/B4/B5 lookup, eligibility, routing, and open-container assignment are implemented; container close, documents, printing, and dispatch remain future work."
   },
   "coverage": {
     "operator_scan": "hero frame",

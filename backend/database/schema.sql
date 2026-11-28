@@ -21,6 +21,8 @@ CREATE TABLE IF NOT EXISTS routingPlans (
 CREATE TABLE IF NOT EXISTS containerTypes (
   id TEXT PRIMARY KEY NOT NULL,
   name TEXT NOT NULL,
+  compatibleMailGroups TEXT NOT NULL DEFAULT '[]',
+  compatibleMailTypes TEXT NOT NULL DEFAULT '[]',
   createdAt TEXT NOT NULL,
   updatedAt TEXT NOT NULL
 );

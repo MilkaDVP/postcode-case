@@ -35,10 +35,10 @@
 - Lookup → `GET /api/shipments/:barcode` (implemented).
 - Operations → `GET /api/shipments/:barcode/operations` (implemented).
 - Edit → `PATCH /api/shipments/:id` (implemented; request Zod validation, active assignment blocks significant edits).
-- Eligibility → `POST /api/shipments/:id/eligibility-check` (contracted, B3, not implemented).
-- Route → `POST /api/routing/resolve` (contracted, B4, not implemented).
-- Container list/detail/auto-assign/add/remove/close → `/api/containers...` (contracted B5–B6, not implemented).
-- Documents/list/detail/print attempts → `/api/documents...` (contracted B7–B8, not implemented).
+- Eligibility → `POST /api/shipments/:id/eligibility-check` (implemented, B3).
+- Route → `POST /api/routing/resolve` (implemented, B4).
+- Container list/detail/auto-assign/add/remove → `/api/containers...` (implemented, B5); close remains B6.
+- Documents/list/detail/print attempts → `/api/documents...` (planned, B7–B8).
 - Dispatch → `POST /api/dispatch` (contracted B8, not implemented).
 
 Use the API envelope `{ success, data }` / `{ success:false, error:{code,message,details} }`. Frontend display labels can be Russian, but send canonical enum values and `camelCase` fields.

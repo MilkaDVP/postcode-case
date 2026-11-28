@@ -76,6 +76,31 @@
       "updatedAt": "2026-11-27T08:10:00.000Z"
     },
     {
+      "id": "shipment-004",
+      "barcode": "80001234567893",
+      "originOffice": "620000",
+      "sourceSystem": "DEMO",
+      "processingType": "FORWARDING",
+      "mailType": "Письмо",
+      "mailGroup": "PO",
+      "classification": "STANDARD",
+      "category": "ORDINARY",
+      "rank": "FIRST",
+      "dispatchMethod": "GROUND",
+      "weightGrams": 250,
+      "destinationIndex": "101001",
+      "destinationCountryCode": null,
+      "returnReason": null,
+      "storageExpiryDate": null,
+      "eligibilityStatus": "ELIGIBLE",
+      "status": "FOUND",
+      "containerDirectionId": null,
+      "invoiceDirectionId": null,
+      "activeContainerId": null,
+      "createdAt": "2026-11-27T08:12:00.000Z",
+      "updatedAt": "2026-11-27T08:12:00.000Z"
+    },
+    {
       "id": "c2-row-2",
       "barcode": "IN261116000001",
       "originOffice": "114000",
@@ -374,6 +399,8 @@
     {
       "id": "DEMO-BAG",
       "name": "Демонстрационная тара",
+      "compatibleMailGroups": ["PK", "PO"],
+      "compatibleMailTypes": ["Письмо", "Посылка"],
       "createdAt": "2026-11-27T08:00:00.000Z",
       "updatedAt": "2026-11-27T08:00:00.000Z"
     }

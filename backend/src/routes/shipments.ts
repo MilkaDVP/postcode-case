@@ -1,14 +1,13 @@
 import { readFileSync } from "node:fs";
 import { Router } from "express";
 import { z } from "zod";
-import { SqliteRepository } from "../repositories/sqliteRepository.js";
-import { env } from "../config/env.js";
+import { repository } from "../repositories/repository.js";
+import { saveShipmentRouting } from "../modules/routing/resolveRouting.js";
 import { AppError } from "../shared/errors/AppError.js";
 import type { DatabaseSnapshot } from "../repositories/database.types.js";
 import type { Shipment } from "../modules/shipments/shipment.types.js";
 import type { EligibilityIssue, EligibilityResult } from "../modules/shipments/eligibility.types.js";
 
-const repository = new SqliteRepository(env.databaseFile, env.schemaFile);
 export const shipmentsRouter = Router();
 
 const catalog = JSON.parse(readFileSync(new URL("../../data/reference/catalog.json", import.meta.url), "utf8")) as {
@@ -158,6 +157,7 @@ shipmentsRouter.post("/:id/eligibility-check", (req, res) => {
   }
 
   const result = checkShipmentEligibility(shipment, data);
+  saveShipmentRouting(shipment, shipment.originOffice, data);
   shipment.eligibilityStatus = result.status;
   shipment.status = result.status === "ELIGIBLE"
     ? (shipment.activeContainerId ? "ASSIGNED" : "VERIFIED")
@@ -193,6 +193,7 @@ shipmentsRouter.patch("/:id", (req, res) => {
   Object.assign(shipment, input);
   shipment.updatedAt = new Date().toISOString();
   const result = checkShipmentEligibility(shipment, data);
+  saveShipmentRouting(shipment, shipment.originOffice, data);
   shipment.eligibilityStatus = result.status;
   shipment.status = result.status === "ELIGIBLE"
     ? "VERIFIED"
