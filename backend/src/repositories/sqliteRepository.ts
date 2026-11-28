@@ -17,7 +17,7 @@ export class SqliteRepository {
     }
 
     this.database = new DatabaseSync(resolvedDatabaseFile);
-    this.database.exec("PRAGMA foreign_keys = ON");
+    this.database.exec("PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON");
     const resolvedSchemaFile = path.resolve(process.cwd(), schemaFile);
     this.database.exec(fs.readFileSync(resolvedSchemaFile, "utf8"));
   }
@@ -46,7 +46,7 @@ export class SqliteRepository {
     return snapshot;
   }
 
-  write(snapshot: DatabaseSnapshot): void {
+  write(snapshot: DatabaseSnapshot, seedReferences?: (db: DatabaseSync) => void): void {
     this.database.exec("BEGIN IMMEDIATE");
     try {
       this.database.exec(`
@@ -94,6 +94,7 @@ export class SqliteRepository {
         "id, eventType, objectType, objectId, occurredAt, source, changes, description",
         snapshot.auditLogs.map((item) => [item.id, item.eventType, item.objectType, item.objectId, item.occurredAt, item.source, item.changes, item.description]));
 
+      seedReferences?.(this.database);
       this.database.exec("COMMIT");
     } catch (error) {
       this.database.exec("ROLLBACK");
