@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { NavLink, Route, Routes } from 'react-router-dom'
 import './App.css'
@@ -16,6 +16,7 @@ type Shipment = {
   status: string
   activeContainerId: string | null
   sourceSystem: string
+  category: string
   classification: string
 }
 
@@ -44,6 +45,8 @@ async function readApi<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 function AppShell() {
+  const scanner = useRef<HTMLInputElement>(null)
+  const [operation, setOperation] = useState<{ operationName: string; operationDate: string } | null>(null)
   const [barcode, setBarcode] = useState('')
   const [shipment, setShipment] = useState<Shipment | null>(null)
   const [eligibility, setEligibility] = useState<EligibilityResult | null>(null)
@@ -53,6 +56,9 @@ function AppShell() {
   async function findShipment(event?: FormEvent) {
     event?.preventDefault()
     const value = barcode.trim()
+    if (loading) return
+    setShipment(null)
+    setOperation(null)
     setError('')
     setEligibility(null)
     if (!value) {
@@ -63,6 +69,10 @@ function AppShell() {
     setLoading(true)
     try {
       const found = await readApi<Shipment>(`${apiBase}/api/shipments/${encodeURIComponent(value)}`)
+      const history = await readApi<{ operationName: string; operationDate: string }[]>(
+        `${apiBase}/api/shipments/${encodeURIComponent(value)}/operations`,
+      )
+      setOperation(history.at(-1) ?? null)
       setShipment(found)
       const result = await readApi<EligibilityResult>(
         `${apiBase}/api/shipments/${encodeURIComponent(found.id)}/eligibility-check`,
@@ -74,6 +84,8 @@ function AppShell() {
       setError(caught instanceof Error ? caught.message : 'Не удалось найти отправление.')
     } finally {
       setLoading(false)
+      scanner.current?.focus()
+      scanner.current?.select()
     }
   }
 
@@ -132,6 +144,8 @@ function AppShell() {
                 <p className="section-description">Сканируйте ШИ или введите его вручную</p>
                 <form className="scan-row" onSubmit={findShipment}>
                   <input
+                    ref={scanner}
+                    readOnly={loading}
                     value={barcode}
                     onChange={(event) => setBarcode(event.target.value)}
                     placeholder="80001234567890"
@@ -152,6 +166,8 @@ function AppShell() {
                     <div className="shipment-grid">
                       <div><span>ШИ</span><strong>{shipment.barcode}</strong></div>
                       <div><span>Вид / группа</span><strong>{shipment.mailType} · {shipment.mailGroup ?? '—'}</strong></div>
+                      <div><span>Категория</span><strong>{shipment.category}</strong></div>
+                      <div><span>Последняя операция</span><strong>{operation ? operation.operationName + ' · ' + new Date(operation.operationDate).toLocaleString('ru-RU') : 'Нет сведений'}</strong></div>
                       <div><span>Масса</span><strong>{shipment.weightGrams} г</strong></div>
                       <div><span>Назначение</span><strong>{shipment.destinationIndex ?? shipment.destinationCountryCode ?? '—'}</strong></div>
                     </div>
