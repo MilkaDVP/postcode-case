@@ -1,5 +1,5 @@
 from pathlib import Path
-p=Path(r'C:\Users\Honor\Documents\Codex\2026-11-28\x20\outputs\Postcode_C1_Operator_Workstation.svg')
+p = Path(__file__).resolve().parents[1] / "Postcode_C1_Operator_Workstation.svg"
 W,H=1920,1200
 parts=[]
 def add(s): parts.append(s)
