@@ -33,3 +33,30 @@ test("eligibility marks forwarding shipment eligible", () => {
   assert.equal(result.status, "ELIGIBLE");
   assert.equal(result.eligible, true);
 });
+
+test("acceptance requires confirmed expiry even with a recorded operation", () => {
+  const shipment = { ...seed.shipments[0]!, activeContainerId: null };
+  const result = checkShipmentEligibility(shipment, seed);
+  assert.equal(result.status, "NEEDS_REVIEW");
+  assert.ok(result.issues.some((issue) => issue.code === "MISSING_STORAGE_EXPIRY"));
+});
+
+test("unknown type and category both block eligibility", () => {
+  const shipment = { ...seed.shipments[2]!, mailType: "???", category: "???" };
+  const result = checkShipmentEligibility(shipment, seed);
+  assert.equal(result.status, "BLOCKED");
+  assert.deepEqual(result.issues.map((issue) => issue.code), ["UNKNOWN_MAIL_TYPE", "UNKNOWN_CATEGORY"]);
+});
+
+test("C2 acceptance scenarios on the reference date", (context) => {
+  context.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 10, 28) });
+  for (const [id, expected] of [
+    ["c2-row-256", "ELIGIBLE"],
+    ["c2-row-257", "NEEDS_REVIEW"],
+    ["c2-row-258", "NEEDS_REVIEW"],
+  ]) {
+    const shipment = seed.shipments.find((item) => item.id === id);
+    assert.ok(shipment);
+    assert.equal(checkShipmentEligibility(shipment, seed).status, expected);
+  }
+});

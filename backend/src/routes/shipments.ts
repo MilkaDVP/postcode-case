@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { Router } from "express";
 import { z } from "zod";
 import { SqliteRepository } from "../repositories/sqliteRepository.js";
@@ -10,7 +11,26 @@ import type { EligibilityIssue, EligibilityResult } from "../modules/shipments/e
 const repository = new SqliteRepository(env.databaseFile, env.schemaFile);
 export const shipmentsRouter = Router();
 
+const catalog = JSON.parse(readFileSync(new URL("../../data/reference/catalog.json", import.meta.url), "utf8")) as {
+  mailTypes: string[][];
+  categories: string[][];
+};
+const mailTypes = new Set(catalog.mailTypes.flat().filter((name) => name !== "Не определено"));
+const categories = new Set([
+  ...catalog.categories.flat().filter((name) => name !== "Не определена"),
+  "ORDINARY", "WITH_DECLARED_VALUE", // Existing demo seed codes.
+]);
+
+function missingBarcode(barcode: string): never {
+  if (!/^(?:IN[0-9]{12}|[A-Z]{2}[0-9]{9}[0-9Xx][A-Z]{2}|[0-9]{14})$/.test(barcode)) {
+    throw new AppError("INVALID_BARCODE", "Некорректный формат ШИ", 422);
+  }
+  throw new AppError("SHIPMENT_NOT_FOUND", "Отправление с указанным ШИ не найдено", 404);
+}
+
 const updateShipmentSchema = z.object({
+  storageExpiryDate: z.string().datetime({ offset: true }).nullable().optional(),
+  returnReason: z.string().trim().min(1).nullable().optional(),
   weightGrams: z.number().int().nonnegative().optional(),
   destinationIndex: z.string().nullable().optional(),
   destinationCountryCode: z.string().nullable().optional(),
@@ -43,6 +63,12 @@ export function checkShipmentEligibility(shipment: Shipment, data: DatabaseSnaps
   if (!shipment.mailType.trim()) {
     addIssue(issues, "MISSING_MAIL_TYPE", "BLOCKED", "Не указан вид отправления.", "Укажите вид отправления.");
   }
+  if (shipment.mailType.trim() && !mailTypes.has(shipment.mailType.trim())) {
+    addIssue(issues, "UNKNOWN_MAIL_TYPE", "BLOCKED", "Вид отправления отсутствует в справочнике.", "Уточните вид отправления.");
+  }
+  if (shipment.category.trim() && !categories.has(shipment.category.trim())) {
+    addIssue(issues, "UNKNOWN_CATEGORY", "BLOCKED", "Категория отсутствует в справочнике.", "Уточните категорию.");
+  }
   if (!shipment.classification.trim()) {
     addIssue(issues, "MISSING_CLASSIFICATION", "BLOCKED", "Не указана классификация отправления.", "Укажите классификацию.");
   }
@@ -67,6 +93,9 @@ export function checkShipmentEligibility(shipment: Shipment, data: DatabaseSnaps
     addIssue(issues, "MISSING_RETURN_REASON", "WARNING", "Для возврата не указана причина.", "Укажите причину возврата.");
   }
 
+  if (shipment.processingType === "ACCEPTANCE" && !shipment.storageExpiryDate) {
+    addIssue(issues, "MISSING_STORAGE_EXPIRY", "WARNING", "Дата окончания хранения неизвестна.", "Уточните и внесите дату окончания хранения.");
+  }
   if (shipment.processingType === "ACCEPTANCE" && shipment.storageExpiryDate) {
     const expiry = Date.parse(shipment.storageExpiryDate);
     if (Number.isNaN(expiry)) {
@@ -105,7 +134,7 @@ shipmentsRouter.get("/:barcode/operations", (req, res) => {
   const data = repository.read();
   const shipment = data.shipments.find((item) => item.barcode === req.params.barcode);
   if (!shipment) {
-    throw new AppError("SHIPMENT_NOT_FOUND", "Отправление с указанным ШИ не найдено", 404);
+    missingBarcode(req.params.barcode);
   }
   const operations = data.operations
     .filter((item) => item.shipmentId === shipment.id)
@@ -116,7 +145,7 @@ shipmentsRouter.get("/:barcode/operations", (req, res) => {
 shipmentsRouter.get("/:barcode", (req, res) => {
   const shipment = repository.read().shipments.find((item) => item.barcode === req.params.barcode);
   if (!shipment) {
-    throw new AppError("SHIPMENT_NOT_FOUND", "Отправление с указанным ШИ не найдено", 404);
+    missingBarcode(req.params.barcode);
   }
   res.json({ success: true, data: shipment });
 });
