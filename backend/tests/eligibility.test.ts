@@ -47,3 +47,16 @@ test("unknown type and category both block eligibility", () => {
   assert.equal(result.status, "BLOCKED");
   assert.deepEqual(result.issues.map((issue) => issue.code), ["UNKNOWN_MAIL_TYPE", "UNKNOWN_CATEGORY"]);
 });
+
+test("C2 acceptance scenarios on the reference date", (context) => {
+  context.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 10, 28) });
+  for (const [id, expected] of [
+    ["c2-row-256", "ELIGIBLE"],
+    ["c2-row-257", "NEEDS_REVIEW"],
+    ["c2-row-258", "NEEDS_REVIEW"],
+  ]) {
+    const shipment = seed.shipments.find((item) => item.id === id);
+    assert.ok(shipment);
+    assert.equal(checkShipmentEligibility(shipment, seed).status, expected);
+  }
+});
