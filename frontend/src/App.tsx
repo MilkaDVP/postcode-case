@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { NavLink, Route, Routes } from 'react-router-dom'
+import ShipmentEditor from './ShipmentEditor'
 import './App.css'
 
-type Shipment = {
+export type Shipment = {
   id: string
   barcode: string
   processingType: 'ACCEPTANCE' | 'RETURN' | 'FORWARDING'
@@ -17,6 +18,11 @@ type Shipment = {
   activeContainerId: string | null
   sourceSystem: string
   category: string
+  rank: string | null
+  originOffice: string
+  dispatchMethod: string
+  returnReason: string | null
+  storageExpiryDate: string | null
   classification: string
 }
 
@@ -53,12 +59,53 @@ function AppShell() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
+  const [notice, setNotice] = useState('')
+
+  async function saveChanges(changes: Record<string, string | number | null>) {
+    if (!shipment || loading) return
+    setLoading(true)
+    setNotice('')
+    setError('')
+    try {
+      const url = `${apiBase}/api/shipments/${encodeURIComponent(shipment.id)}`
+      const saved = await readApi<Shipment>(url, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(changes),
+      })
+      setShipment(saved)
+      setEligibility(null)
+      setNotice('Данные сохранены.')
+      const check = await readApi<EligibilityResult>(url + '/eligibility-check', { method: 'POST' })
+      setEligibility(check)
+      if (check.eligible) {
+        const response = await fetch(apiBase + '/api/routing/resolve', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ shipmentId: saved.id, originOffice: saved.originOffice }),
+        })
+        if (response.status === 404) {
+          setNotice('Данные сохранены. Пересчёт маршрута недоступен.')
+        } else {
+          const body = await response.json()
+          if (!response.ok) throw new Error(body.error?.message || 'Ошибка пересчёта маршрута')
+          const route = body.data
+          setNotice(route.status === 'RESOLVED'
+            ? `Данные сохранены. Направление ёмкости: ${route.containerDirectionId}. Направление накладной: ${route.invoiceDirectionId}.`
+            : 'Данные сохранены. ' + (route.message || 'Требуется проверка маршрута.'))
+        }
+      }
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Ошибка обновления отправления.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
   async function findShipment(event?: FormEvent) {
     event?.preventDefault()
     const value = barcode.trim()
     if (loading) return
     setShipment(null)
     setOperation(null)
+    setNotice('')
     setError('')
     setEligibility(null)
     if (!value) {
@@ -177,9 +224,13 @@ function AppShell() {
                       <span>Источник: {shipment.sourceSystem}</span>
                     </div>
 
+                    {shipment.activeContainerId
+                      ? <p>Для изменения реквизитов исключите отправление из ёмкости.</p>
+                      : <ShipmentEditor key={shipment.id} shipment={shipment} busy={loading} onSave={saveChanges} />}
+                    {notice && <p role="status">{notice}</p>}
                     {eligibility && (
                       <div className={`eligibility eligibility-${eligibility.status.toLowerCase()}`}>
-                        <strong>Проверка допуска: {eligibility.status}</strong>
+                        <strong>Проверка допуска: {{ ELIGIBLE: 'можно обработать', BLOCKED: 'заблокировано', NEEDS_REVIEW: 'требуется проверка' }[eligibility.status]}</strong>
                         {eligibility.issues.length === 0 ? (
                           <p>Отправление готово к дальнейшей обработке.</p>
                         ) : (

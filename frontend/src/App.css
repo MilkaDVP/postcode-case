@@ -397,3 +397,9 @@
     justify-content: center;
   }
 }
+
+.shipment-edit { margin: 16px 0; }
+.shipment-edit summary { cursor: pointer; font-weight: 600; }
+.shipment-edit fieldset { display: grid; grid-template-columns: repeat(auto-fit,minmax(180px,1fr)); gap: 12px; border: 1px solid var(--border); padding: 14px; }
+.shipment-edit label { display: grid; gap: 4px; font-size: 14px; }
+.shipment-edit input, .shipment-edit button { min-width: 0; padding: 8px; }
