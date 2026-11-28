@@ -179,3 +179,25 @@ CREATE TABLE IF NOT EXISTS auditLogs (
   changes TEXT,
   description TEXT
 );
+
+-- Source rules retain conditional limits and multi-interval geography.
+CREATE TABLE IF NOT EXISTS referenceZones (
+  id TEXT PRIMARY KEY,
+  indexRanges TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS referenceRoutes (
+  sourceRow INTEGER PRIMARY KEY,
+  originOffice TEXT NOT NULL, classification TEXT NOT NULL, mailType TEXT NOT NULL,
+  category TEXT NOT NULL, rank TEXT NOT NULL, dispatchMethod TEXT NOT NULL,
+  countryCodes TEXT NOT NULL, zoneId TEXT NOT NULL REFERENCES referenceZones(id),
+  containerDirectionId TEXT NOT NULL, invoiceDirectionId TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS referenceModels (
+  containerType TEXT NOT NULL, model TEXT NOT NULL, tareGrams INTEGER,
+  limitRule TEXT NOT NULL, note TEXT NOT NULL,
+  PRIMARY KEY(containerType, model)
+);
+CREATE TABLE IF NOT EXISTS referenceCompatibility (
+  containerType TEXT NOT NULL, mailGroup TEXT NOT NULL, rule TEXT NOT NULL,
+  PRIMARY KEY(containerType, mailGroup)
+);

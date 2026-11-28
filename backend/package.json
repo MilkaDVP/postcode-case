@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "cors": "^2.8.5",
+    "csv-parse": "^7.0.3",
     "dotenv": "^16.6.1",
     "express": "^5.1.0",
     "zod": "^4.1.12"

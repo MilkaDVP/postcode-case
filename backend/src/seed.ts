@@ -1,3 +1,4 @@
+import { addWorkbookShipments, replaceReferences } from "./repositories/referenceSeed.js";
 import fs from "node:fs";
 import path from "node:path";
 import { env } from "./config/env.js";
@@ -12,7 +13,8 @@ if (!fs.existsSync(seedPath)) {
 const seed = JSON.parse(fs.readFileSync(seedPath, "utf8")) as DatabaseSnapshot;
 const repository = new SqliteRepository(env.databaseFile, env.schemaFile);
 try {
-  repository.write(seed);
+  addWorkbookShipments(seed);
+  repository.write(seed, replaceReferences);
   console.log(`Seed data loaded into ${env.databaseFile}`);
 } finally {
   repository.close();
