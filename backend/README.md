@@ -113,3 +113,5 @@ Invoke-RestMethod "http://127.0.0.1:3000/api/health"
 Invoke-RestMethod "http://127.0.0.1:3000/api/shipments/80001234567891"
 Invoke-RestMethod -Method Post "http://127.0.0.1:3000/api/shipments/shipment-002/eligibility-check"
 ```
+
+См. [демонстрационные ШИ и сценарии C2](docs/demo-data.md) и [план направлений и справочники C3](data/reference/README.md).

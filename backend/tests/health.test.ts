@@ -53,7 +53,7 @@ test("SQLite schema enforces foreign keys and single active shipment assignment"
     const orphaned = structuredClone(seed);
     orphaned.operations[0]!.shipmentId = "missing-shipment";
     assert.throws(() => repository.write(orphaned), /FOREIGN KEY constraint failed/);
-    assert.equal(repository.read().operations.length, 1);
+    assert.equal(repository.read().operations.length, seed.operations.length);
 
     const overCapacity = structuredClone(seed);
     overCapacity.containers[0]!.contentsWeightGrams = 9800;
