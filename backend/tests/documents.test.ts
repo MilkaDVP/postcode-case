@@ -44,3 +44,31 @@ test("open containers and missing error reasons are rejected",()=>{
   c.status="CLOSED";const doc=generateDocument(data,request);
   assert.throws(()=>registerPrint(data,doc.id,{result:"ERROR"}),(e:unknown)=>e instanceof AppError&&e.code==="PRINT_ERROR_REQUIRED");
 });
+
+test("document writes preserve closed SQLite containers with active contents", async () => {
+  const { SqliteRepository } = await import("../src/repositories/sqliteRepository.js");
+  const { DatabaseSync } = await import("node:sqlite");
+  const { mkdtempSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const directory = mkdtempSync(join(tmpdir(), "postcode-doc-"));
+  const file = join(directory, "test.sqlite");
+  const repo = new SqliteRepository(file, "database/schema.sql");
+  try {
+    const { data, c } = fixture();
+    c.status = "OPEN";
+    repo.write(data);
+    const sql = new DatabaseSync(file);
+    try { sql.prepare("UPDATE containers SET status='CLOSED' WHERE id=?").run(c.id); }
+    finally { sql.close(); }
+    const snapshot = repo.read();
+    const document = generateDocument(snapshot, request);
+    registerPrint(snapshot, document.id, { result: "SUCCESS" });
+    repo.writeDocuments(snapshot);
+    const saved = repo.read();
+    assert.equal(saved.documents[0]?.status, "PRINTED");
+    assert.equal(saved.containers[0]?.status, "CLOSED");
+    assert.deepEqual(saved.containerItems, snapshot.containerItems);
+    assert.ok(repo.searchHistory(document.id).length > 0);
+  } finally { repo.close(); rmSync(directory, { recursive: true, force: true }); }
+});

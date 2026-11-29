@@ -33,6 +33,13 @@ export class SqliteRepository {
     return this.database.prepare(`SELECT * FROM "${table}"`).all() as unknown as T[];
   }
 
+  searchHistory(query: string) {
+    return this.database.prepare(`SELECT id, objectId, objectType, eventType, occurredAt, description
+      FROM auditLogs
+      WHERE instr(objectId, ?) OR instr(COALESCE(description, ''), ?) OR instr(occurredAt, ?)
+      ORDER BY occurredAt DESC, id DESC LIMIT 200`).all(query, query, query);
+  }
+
   read(): DatabaseSnapshot {
     const snapshot: DatabaseSnapshot = {
       shipments: this.rows("shipments"),
@@ -100,17 +107,7 @@ export class SqliteRepository {
       this.insertMany("containerItems",
         "id, containerId, shipmentId, childContainerId, addedAt, removedAt, operatorId, source",
         snapshot.containerItems.map((item) => [item.id, item.containerId, item.shipmentId, item.childContainerId, item.addedAt, item.removedAt, item.operatorId, item.source]));
-      this.insertMany("documents",
-        "id, documentType, documentNumber, version, status, containerId, batchId, generatedAt, content, createdAt",
-        snapshot.documents.map((item) => [item.id, item.documentType, item.documentNumber, item.version, item.status, item.containerId, item.batchId, item.generatedAt, item.content, item.createdAt]));
-      this.insertMany("documentContainers", "documentId, containerId",
-        snapshot.documentContainers.map((item) => [item.documentId, item.containerId]));
-      this.insertMany("printJobs",
-        "id, documentId, attemptNumber, attemptedAt, result, errorMessage, operatorId, createdAt",
-        snapshot.printJobs.map((item) => [item.id, item.documentId, item.attemptNumber, item.attemptedAt, item.result, item.errorMessage, item.operatorId, item.createdAt]));
-      this.insertMany("auditLogs",
-        "id, eventType, objectType, objectId, occurredAt, source, changes, description",
-        snapshot.auditLogs.map((item) => [item.id, item.eventType, item.objectType, item.objectId, item.occurredAt, item.source, item.changes, item.description]));
+      this.insertDocumentData(snapshot);
 
       seedReferences?.(this.database);
       this.database.exec("COMMIT");
@@ -118,6 +115,32 @@ export class SqliteRepository {
       this.database.exec("ROLLBACK");
       throw error;
     }
+  }
+
+  writeDocuments(snapshot: DatabaseSnapshot): void {
+    this.database.exec("BEGIN IMMEDIATE");
+    try {
+      this.database.exec("DELETE FROM printJobs; DELETE FROM documentContainers; DELETE FROM documents; DELETE FROM auditLogs;");
+      this.insertDocumentData(snapshot);
+      this.database.exec("COMMIT");
+    } catch (error) {
+      this.database.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  private insertDocumentData(snapshot: DatabaseSnapshot): void {
+    this.insertMany("documents",
+      "id, documentType, documentNumber, version, status, containerId, batchId, generatedAt, content, createdAt",
+      snapshot.documents.map((item) => [item.id, item.documentType, item.documentNumber, item.version, item.status, item.containerId, item.batchId, item.generatedAt, item.content, item.createdAt]));
+    this.insertMany("documentContainers", "documentId, containerId",
+      snapshot.documentContainers.map((item) => [item.documentId, item.containerId]));
+    this.insertMany("printJobs",
+      "id, documentId, attemptNumber, attemptedAt, result, errorMessage, operatorId, createdAt",
+      snapshot.printJobs.map((item) => [item.id, item.documentId, item.attemptNumber, item.attemptedAt, item.result, item.errorMessage, item.operatorId, item.createdAt]));
+    this.insertMany("auditLogs",
+      "id, eventType, objectType, objectId, occurredAt, source, changes, description",
+      snapshot.auditLogs.map((item) => [item.id, item.eventType, item.objectType, item.objectId, item.occurredAt, item.source, item.changes, item.description]));
   }
 
   private insertMany(table: string, columns: string, rows: (string | number | null)[][]): void {

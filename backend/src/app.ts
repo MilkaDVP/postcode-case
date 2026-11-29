@@ -1,3 +1,4 @@
+import { repository } from "./repositories/repository.js";
 import express from "express";
 import cors from "cors";
 import { healthRouter } from "./routes/health.js";
@@ -18,6 +19,11 @@ export function createApp() {
   app.use("/api/containers", containersRouter);
 
   app.use("/api/documents", documentsRouter);
+
+  app.get("/api/history", (req, res) => {
+    const query = typeof req.query.q === "string" ? req.query.q.trim() : "";
+    res.json({ success: true, data: repository.searchHistory(query) });
+  });
 
   app.use(notFoundHandler);
   app.use(errorHandler);

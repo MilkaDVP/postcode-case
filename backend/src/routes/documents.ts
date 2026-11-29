@@ -12,7 +12,7 @@ const generation = z.discriminatedUnion("documentType", [
 const print = z.object({result:z.enum(["SUCCESS","ERROR"]),errorMessage:id.nullable().optional(),operatorId:id.nullable().optional()}).strict();
 function snapshot() {
   const data=repository.read();
-  if(refreshDocuments(data)) repository.write(data);
+  if(refreshDocuments(data)) repository.writeDocuments(data);
   return data;
 }
 documentsRouter.post("/generate",(req,res)=>{
@@ -20,7 +20,7 @@ documentsRouter.post("/generate",(req,res)=>{
   if(!parsed.success) throw new AppError("VALIDATION_ERROR","Некорректные параметры документа",422,parsed.error.issues);
   const data=snapshot();
   const doc=generateDocument(data,parsed.data);
-  repository.write(data);
+  repository.writeDocuments(data);
   res.json({success:true,data:doc});
 });
 documentsRouter.get("/",(req,res)=>{
@@ -49,6 +49,6 @@ documentsRouter.post("/:id/print-attempts",(req,res)=>{
   if(!parsed.success) throw new AppError("VALIDATION_ERROR","Некорректный результат печати",422,parsed.error.issues);
   const data=snapshot();
   const result=registerPrint(data,req.params.id!,parsed.data);
-  repository.write(data);
+  repository.writeDocuments(data);
   res.status(201).json({success:true,data:result});
 });
