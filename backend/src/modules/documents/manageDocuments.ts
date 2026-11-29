@@ -91,6 +91,7 @@ export function refreshDocuments(data: DatabaseSnapshot, now = new Date().toISOS
 }
 export function generateDocument(data: DatabaseSnapshot, req: GenerateRequest, now = new Date().toISOString()): Document {
   const ids = req.documentType==="CONTAINER_LABEL"?[req.containerId]:req.containerIds;
+  refreshDocuments(data, now);
   const content = JSON.stringify(payload(data,req));
   const versions = data.documents.filter(d=>d.documentType===req.documentType &&
     (req.documentType==="CONTAINER_LABEL"?d.containerId===req.containerId:d.batchId===req.batchId));
@@ -109,6 +110,7 @@ export function generateDocument(data: DatabaseSnapshot, req: GenerateRequest, n
 }
 export function registerPrint(data: DatabaseSnapshot,id:string,req:RegisterPrintAttemptRequest,now=new Date().toISOString()) {
   const doc=data.documents.find(d=>d.id===id);
+  refreshDocuments(data, now);
   if(!doc) return fail("DOCUMENT_NOT_FOUND","Документ не найден",404);
   if(doc.status==="SUPERSEDED" || doc.status==="NOT_CREATED") return fail("DOCUMENT_NOT_PRINTABLE","Документ устарел или не сформирован");
   if(req.result==="ERROR" && !req.errorMessage?.trim()) return fail("PRINT_ERROR_REQUIRED","Укажите причину ошибки",422);
