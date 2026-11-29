@@ -1,3 +1,4 @@
+import { Containers, DocumentJournal, History } from './dispatch'
 import { NavLink, Route, Routes } from 'react-router-dom'
 import DocumentPreview from './documents/Preview'
 import ShipmentWorkbench from './shipments/ShipmentWorkbench'
@@ -35,21 +36,13 @@ function AppShell() {
       <main className="workspace">
         <Routes>
           <Route path="/" element={<ShipmentWorkbench />} />
-          <Route path="/containers" element={<Placeholder title="Ёмкости" />} />
-          <Route path="/documents" element={<DocumentPreview />} />
-          <Route path="/history" element={<Placeholder title="История" />} />
+          <Route path="/containers" element={<Containers />} />
+          <Route path="/documents" element={<DocumentJournal />} />
+          <Route path="/documents/samples" element={<DocumentPreview />} />
+          <Route path="/history" element={<History />} />
         </Routes>
       </main>
     </div>
-  )
-}
-
-function Placeholder({ title }: { title: string }) {
-  return (
-    <section className="placeholder">
-      <h1>{title}</h1>
-      <p>Раздел подготовлен в каркасе и будет реализован следующими задачами.</p>
-    </section>
   )
 }
 
