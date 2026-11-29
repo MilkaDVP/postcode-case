@@ -17,7 +17,7 @@ test("label is idempotent, print failure and retry are recorded",()=>{
   const doc=generateDocument(data,request);
   assert.equal(generateDocument(data,request).id,doc.id);
   registerPrint(data,doc.id,{result:"ERROR",errorMessage:"Нет бумаги"});
-  assert.equal(doc.status,"PRINT_ERROR");assert.equal(c.status,"CLOSED");
+  assert.equal(doc.status,"PRINT_ERROR");assert.equal(c.status,"DOCUMENTED");
   const result=registerPrint(data,doc.id,{result:"SUCCESS"});
   assert.equal(result.printJob.attemptNumber,2);assert.equal(doc.status,"PRINTED");
   assert.equal(data.printJobs.length,2);
@@ -43,6 +43,23 @@ test("open containers and missing error reasons are rejected",()=>{
   assert.throws(()=>generateDocument(data,request),(e:unknown)=>e instanceof AppError&&e.code==="CONTAINER_NOT_CLOSED");
   c.status="CLOSED";const doc=generateDocument(data,request);
   assert.throws(()=>registerPrint(data,doc.id,{result:"ERROR"}),(e:unknown)=>e instanceof AppError&&e.code==="PRINT_ERROR_REQUIRED");
+});
+
+test("generation freezes data and repeated print is blocked after dispatch",()=>{
+  const {data,c}=fixture();
+  const label=generateDocument(data,request);
+  assert.equal(c.status,"DOCUMENTED");
+  c.status="DISPATCHED";
+  assert.throws(()=>generateDocument(data,request),(e:unknown)=>e instanceof AppError&&e.code==="BATCH_DISPATCHED");
+  assert.throws(()=>registerPrint(data,label.id,{result:"SUCCESS"}),(e:unknown)=>e instanceof AppError&&e.code==="BATCH_DISPATCHED");
+});
+
+test("invalid source state supersedes the document",()=>{
+  const {data,c}=fixture();
+  const label=generateDocument(data,request);
+  c.status="OPEN";
+  assert.equal(refreshDocuments(data),true);
+  assert.equal(label.status,"SUPERSEDED");
 });
 
 test("document writes preserve closed SQLite containers with active contents", async () => {

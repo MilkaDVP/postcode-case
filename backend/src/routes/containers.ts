@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { addShipmentToContainer, autoAssignShipment, createContainer, removeContainerItem } from "../modules/containers/manageContainers.js";
+import { addShipmentToContainer, autoAssignShipment, closeContainer, createContainer, removeContainerItem } from "../modules/containers/manageContainers.js";
 import { repository } from "../repositories/repository.js";
 import { AppError } from "../shared/errors/AppError.js";
 
@@ -16,6 +16,10 @@ const createSchema = z.object({
 const assignmentSchema = z.object({
   shipmentId: z.string().trim().min(1),
   operatorId: z.string().trim().min(1).optional(),
+}).strict();
+const closeSchema = z.object({
+  containerNumber: z.string().trim().min(1).optional(),
+  sealNumber: z.string().trim().min(1).optional(),
 }).strict();
 
 function containerDetails(data: ReturnType<typeof repository.read>, containerId: string) {
@@ -105,4 +109,15 @@ containersRouter.delete("/:id/items/:itemId", (req, res) => {
   const item = removeContainerItem(data, req.params.id!, req.params.itemId!);
   repository.write(data);
   res.json({ success: true, data: item });
+});
+
+containersRouter.post("/:id/close", (req, res) => {
+  const parsed = closeSchema.safeParse(req.body);
+  if (!parsed.success) {
+    throw new AppError("VALIDATION_ERROR", "Некорректные параметры закрытия ёмкости", 422, parsed.error.issues);
+  }
+  const data = repository.read();
+  const container = closeContainer(data, req.params.id!, parsed.data);
+  repository.write(data);
+  res.json({ success: true, data: containerDetails(data, container.id) });
 });

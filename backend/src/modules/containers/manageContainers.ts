@@ -175,6 +175,103 @@ export function createContainer(data: DatabaseSnapshot, input: CreateContainerIn
   return createContainerRecord(data, input, now);
 }
 
+export function closeContainer(
+  data: DatabaseSnapshot,
+  containerId: string,
+  input: { containerNumber?: string; sealNumber?: string } = {},
+  now = new Date().toISOString(),
+): Container {
+  const container = data.containers.find((item) => item.id === containerId);
+  if (!container) throw new AppError("CONTAINER_NOT_FOUND", "Ёмкость не найдена", 404);
+  if (container.status === "DISPATCHED") {
+    throw new AppError("CONTAINER_DISPATCHED", "Переданная ёмкость закрывать повторно нельзя", 409);
+  }
+  if (container.status === "CLOSED" || container.status === "DOCUMENTED") {
+    return container;
+  }
+  if (container.status !== "OPEN" && container.status !== "READY_TO_CLOSE") {
+    throw new AppError("CONTAINER_NOT_OPEN", "Ёмкость нельзя закрыть в текущем состоянии", 409);
+  }
+
+  const reasons: Array<{ code: string; message: string; details?: unknown }> = [];
+  const items = data.containerItems.filter((item) =>
+    item.containerId === containerId && item.removedAt === null);
+  if (items.length === 0) {
+    reasons.push({ code: "EMPTY_CONTAINER", message: "Ёмкость пуста" });
+  }
+
+  const model = data.containerModels.find((item) => item.id === container.containerModelId);
+  if (!model) {
+    reasons.push({ code: "CONTAINER_MODEL_NOT_FOUND", message: "Модель ёмкости не найдена" });
+  } else if (container.grossWeightGrams > model.maxWeightGrams) {
+    reasons.push({
+      code: "CONTAINER_WEIGHT_EXCEEDED",
+      message: "Общая масса ёмкости превышает предельную",
+      details: {
+        grossWeightGrams: container.grossWeightGrams,
+        maxWeightGrams: model.maxWeightGrams,
+      },
+    });
+  }
+
+  const seenShipmentIds = new Set<string>();
+  for (const item of items) {
+    if (item.shipmentId !== null) {
+      if (seenShipmentIds.has(item.shipmentId)) {
+        reasons.push({ code: "DUPLICATE_SHIPMENT", message: `Отправление ${item.shipmentId} включено повторно` });
+      }
+      seenShipmentIds.add(item.shipmentId);
+
+      const shipment = data.shipments.find((candidate) => candidate.id === item.shipmentId);
+      if (!shipment) {
+        reasons.push({ code: "SHIPMENT_NOT_FOUND", message: `Отправление ${item.shipmentId} не найдено` });
+        continue;
+      }
+      if (shipment.activeContainerId !== container.id) {
+        reasons.push({ code: "SHIPMENT_NOT_ACTIVE_IN_CONTAINER", message: `Отправление ${shipment.barcode} не связано с этой ёмкостью` });
+      }
+      if (shipment.originOffice !== container.originOffice || shipment.containerDirectionId !== container.directionId) {
+        reasons.push({ code: "CONTAINER_DIRECTION_MISMATCH", message: `Направление отправления ${shipment.barcode} не совпадает с ёмкостью` });
+      }
+      try {
+        const eligibility = checkShipmentEligibility({ ...shipment, activeContainerId: null }, data);
+        if (eligibility.status !== "ELIGIBLE") {
+          reasons.push({ code: "SHIPMENT_NOT_ELIGIBLE", message: `Отправление ${shipment.barcode} не допущено`, details: eligibility });
+        }
+        assertCompatible(data, container.containerTypeId, shipment);
+      } catch (error) {
+        if (error instanceof AppError) {
+          reasons.push({ code: error.code, message: error.message, details: error.details });
+        } else {
+          throw error;
+        }
+      }
+    }
+  }
+
+  if (reasons.length > 0) {
+    throw new AppError("CONTAINER_CLOSE_BLOCKED", "Закрытие ёмкости заблокировано", 409, reasons);
+  }
+
+  refreshContainerWeight(container, data, now);
+  container.status = "CLOSED";
+  container.containerNumber = input.containerNumber?.trim() || container.containerNumber;
+  container.sealNumber = input.sealNumber?.trim() || container.sealNumber;
+  container.closedAt = now;
+  container.updatedAt = now;
+  data.auditLogs.push({
+    id: randomUUID(),
+    eventType: "STATUS_CHANGED",
+    objectType: "CONTAINER",
+    objectId: container.id,
+    occurredAt: now,
+    source: "API",
+    changes: JSON.stringify({ status: "CLOSED", containerNumber: container.containerNumber, sealNumber: container.sealNumber }),
+    description: "Ёмкость закрыта",
+  });
+  return container;
+}
+
 export function autoAssignShipment(
   data: DatabaseSnapshot,
   shipmentId: string,

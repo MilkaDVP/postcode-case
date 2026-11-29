@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import fs from "node:fs";
 import path from "node:path";
-import { addShipmentToContainer, autoAssignShipment, createContainer, removeContainerItem } from "../src/modules/containers/manageContainers.js";
+import { addShipmentToContainer, autoAssignShipment, closeContainer, createContainer, removeContainerItem } from "../src/modules/containers/manageContainers.js";
 import { AppError } from "../src/shared/errors/AppError.js";
 import type { DatabaseSnapshot } from "../src/repositories/database.types.js";
 
@@ -85,4 +85,30 @@ test("manual add enforces maximum gross weight", () => {
     () => addShipmentToContainer(data, "container-001", "shipment-004"),
     "CONTAINER_WEIGHT_EXCEEDED",
   );
+});
+
+test("close fixes container state and blocks empty or ineligible containers", () => {
+  const data = structuredClone(seed);
+  data.containers[0]!.status = "OPEN";
+  data.containers[0]!.closedAt = null;
+  const shipment = data.shipments.find((item) => item.id === "shipment-001")!;
+  shipment.eligibilityStatus = "ELIGIBLE";
+  shipment.processingType = "FORWARDING";
+  const closed = closeContainer(data, "container-001", {
+    containerNumber: "000017",
+    sealNumber: "001943",
+  }, "2026-11-28T12:00:00.000Z");
+  assert.equal(closed.status, "CLOSED");
+  assert.equal(closed.closedAt, "2026-11-28T12:00:00.000Z");
+  assert.equal(closed.containerNumber, "000017");
+  assert.equal(closed.sealNumber, "001943");
+
+  const empty = structuredClone(seed);
+  empty.containers[0]!.status = "OPEN";
+  for (const item of empty.containerItems) {
+    if (item.containerId === "container-001") item.removedAt = "2026-11-28T12:00:00.000Z";
+  }
+  empty.containers[0]!.contentsWeightGrams = 0;
+  empty.containers[0]!.grossWeightGrams = empty.containers[0]!.tareWeightGrams;
+  expectAppError(() => closeContainer(empty, "container-001"), "CONTAINER_CLOSE_BLOCKED");
 });
