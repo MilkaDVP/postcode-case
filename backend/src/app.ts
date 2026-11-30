@@ -58,6 +58,7 @@ export function createApp() {
         if (objectType && event.objectType !== objectType) return false;
         if (eventType && event.eventType !== eventType) return false;
         if (query && ![
+          event.occurredAt,
           event.objectId,
           event.objectType,
           event.eventType,

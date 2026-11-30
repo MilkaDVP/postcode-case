@@ -187,6 +187,7 @@ export interface Document {
 }
 
 export interface DocumentDetails extends Document {
+  dispatched: boolean;
   containerIds: string[];
 }
 

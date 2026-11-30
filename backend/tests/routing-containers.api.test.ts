@@ -3,7 +3,6 @@ import test from "node:test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import type { AddressInfo } from "node:net";
 
 test("routing and container endpoints complete assignment and removal", async () => {
@@ -70,18 +69,23 @@ test("routing and container endpoints complete assignment and removal", async ()
     assert.ok(containerBody.data.containerModel);
     assert.equal(containerBody.data.containerModel.maxWeightGrams, 10000);
 
-    const snapshot = repository.read();
-    const closedContainer = snapshot.containers.find((item) => item.id === "container-001")!;
-    closedContainer.status = "OPEN";
-    closedContainer.closedAt = null;
-    repository.write(snapshot);
-    const database = new DatabaseSync(process.env.DATABASE_FILE!);
-    try {
-      database.prepare("UPDATE containers SET status='CLOSED', closedAt=? WHERE id=?")
-        .run("2026-11-28T13:00:00.000Z", "container-001");
-    } finally {
-      database.close();
-    }
+    const close = () => fetch(`${baseUrl}/containers/container-001/close`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ containerNumber: "000017", sealNumber: "001943" }),
+    });
+    const blocked = await close();
+    assert.equal(blocked.status, 409);
+    assert.equal((await blocked.json()).error.code, "CONTAINER_CLOSE_BLOCKED");
+
+    const originalItem = seed.containerItems.find((item: { shipmentId: string }) => item.shipmentId === "shipment-001");
+    assert.equal((await fetch(`${baseUrl}/containers/container-001/items/${originalItem.id}`, { method: "DELETE" })).status, 200);
+    assert.equal((await fetch(`${baseUrl}/containers/auto-assign`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ shipmentId: "shipment-004" }),
+    })).status, 201);
+    const closed = await close();
+    assert.equal(closed.status, 200);
+    assert.equal((await closed.json()).data.status, "CLOSED");
 
     const generationResponse = await fetch(`${baseUrl}/documents/generate`, {
       method: "POST",

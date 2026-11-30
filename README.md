@@ -32,7 +32,13 @@ PostCode/
 
 [Задачи команды](https://github.com/MilkaDVP/postcode-case/issues) · [Изменения на ревью](https://github.com/MilkaDVP/postcode-case/pulls) · [API-контракт](backend/docs/api-contract.md) · [Сценарии с тестовыми ШИ](backend/docs/demo-data.md)
 
-## Быстрый запуск
+## Запуск в Docker
+
+Из корня проекта выполните `docker compose up --build -d --wait` и откройте [рабочее место оператора](http://localhost:8080). Для другого порта задайте `POSTCODE_PORT` перед запуском. Интерфейс и API доступны через один адрес, включая [проверку состояния](http://localhost:8080/api/health).
+
+При первом запуске backend загружает демоданные в именованный том SQLite. Команда `docker compose down` останавливает приложение с сохранением данных. Для просмотра журнала запуска используйте `docker compose logs backend`.
+
+## Локальный запуск
 
 Требования: Node.js 24 LTS или новее и npm.
 
@@ -69,6 +75,8 @@ npm run dev
 ```
 
 ## Проверка работы
+
+[Сквозной сценарий оператора, ожидаемые результаты и покрытие автотестами](backend/docs/acceptance.md)
 
 Загрузите seed-данные и откройте поиск в интерфейсе. Синтетические ШИ:
 

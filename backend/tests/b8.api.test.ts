@@ -62,6 +62,11 @@ test("B8 APIs search linked entities, preserve history, and dispatch a batch", a
     assert.deepEqual(dispatched.data.containerIds, [container.id]);
     assert.equal((await post("/dispatch", { documentId: invoice.id })).status, 409);
 
+    for (const id of [invoice.id, label.id]) {
+      const details = await fetch(`${baseUrl}/documents/${id}`);
+      assert.equal((await details.json()).data.dispatched, true);
+    }
+
     const searchResponse = await fetch(`${baseUrl}/search?barcode=80001234567890`);
     assert.equal(searchResponse.status, 200);
     const search = await searchResponse.json() as {
@@ -120,6 +125,12 @@ test("B8 APIs search linked entities, preserve history, and dispatch a batch", a
     const history = await historyResponse.json() as { data: Array<{ objectId: string }> };
     assert.ok(history.data.some((event) => event.objectId === "shipment-001"));
     assert.equal((await fetch(`${baseUrl}/history?dateFrom=2026-02-31`)).status, 422);
+
+    const byEventDate = await fetch(`${baseUrl}/history?q=${today}&eventType=DISPATCHED`);
+    assert.equal(byEventDate.status, 200);
+    const datedEvents = (await byEventDate.json()).data as Array<{ occurredAt: string; objectId: string }>;
+    assert.ok(datedEvents.some((event) => event.objectId === "shipment-001"));
+    assert.ok(datedEvents.every((event) => event.occurredAt.startsWith(today)));
 
     const patchResponse = await fetch(`${baseUrl}/shipments/shipment-001`, {
       method: "PATCH",
