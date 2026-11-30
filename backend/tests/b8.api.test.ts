@@ -38,6 +38,16 @@ test("B8 APIs search linked entities, preserve history, and dispatch a batch", a
   });
 
   try {
+    const referencesResponse = await fetch(`${baseUrl}/references`);
+    const references = await referencesResponse.json() as {
+      data: { mailRanks: unknown[]; containerCategories: unknown[]; attachmentTypes: unknown[]; containerCompatibility: unknown[] };
+    };
+    assert.equal(referencesResponse.status, 200);
+    assert.equal(references.data.mailRanks.length, 8);
+    assert.equal(references.data.containerCategories.length, 9);
+    assert.equal(references.data.attachmentTypes.length, 10);
+    assert.equal(references.data.containerCompatibility.length, 81);
+
     const labelResponse = await post("/documents/generate", {
       documentType: "CONTAINER_LABEL",
       containerId: container.id,

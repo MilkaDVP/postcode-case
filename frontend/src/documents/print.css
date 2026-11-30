@@ -5,23 +5,45 @@
 .postal-form h2 { margin: 3mm 0; font-size: 16pt; }
 .postal-form dl { display: grid; grid-template-columns: minmax(20mm, 1fr) 3fr; gap: 1.5mm 3mm; margin: 3mm 0; }
 .postal-form dd { margin: 0; font-weight: bold; }
-.postal-label { width: 100mm; max-width: 100%; min-height: 100mm; padding: 4mm; }
-.postal-label dl { grid-template-columns: 28mm 1fr; }
-.postal-label p { margin: 2mm 0; }
+.postal-label { page: postal-label; box-sizing: border-box; width: 100mm; height: 100mm; padding: 3mm; display: grid; grid-template-rows: auto auto 1fr auto; gap: 2mm; overflow: hidden; }
+.postal-label-heading { display: grid; grid-template-columns: 1fr 1fr; min-height: 14mm; border: 1px solid #222; }
+.postal-label-heading > * { display: flex; align-items: center; padding: 2mm; }
+.postal-label-heading > * + * { border-inline-start: 1px solid #222; }
+.postal-label-destination { display: grid; gap: 1mm; padding: 2mm; border: 1px solid #222; min-height: 14mm; }
+.postal-label-details { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid #222; }
+.postal-label-details > div { display: grid; align-content: center; gap: 1mm; padding: 2mm; border-bottom: 1px solid #888; }
+.postal-label-details > div:nth-child(odd) { border-inline-end: 1px solid #888; }
+.postal-label-weight { grid-row: span 2; }
+.postal-label-footer { display: grid; grid-template-columns: 1fr 28mm; gap: 2mm; align-items: center; }
+.postal-label-footer > div { display: grid; gap: 1mm; min-height: 18mm; padding: 1mm; border: 1px solid #222; text-align: center; font-size: 7pt; }
+.postal-label span, .postal-label small { font-size: 8pt; }
+.postal-label strong { overflow-wrap: anywhere; }
 .postal-barcode { display: block; max-width: 100%; height: auto; }
 .postal-invoice { max-width: 190mm; }
 .postal-invoice table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 9pt; }
 .postal-invoice th, .postal-invoice td { padding: 1.5mm; border: 1px solid #666; text-align: left; }
+.postal-invoice-summary { table-layout: fixed; }
+.postal-invoice-summary th, .postal-invoice-summary td { padding: 1mm .5mm; text-align: center; font-size: 7pt; overflow-wrap: anywhere; }
+.postal-invoice-totals, .postal-invoice-diagnostics { margin: 3mm 0; padding: 2mm; border: 1px solid #777; }
+.postal-invoice-diagnostics ul { margin: 1mm 0 0; padding-inline-start: 5mm; }
+.postal-invoice-stamp { display: grid; justify-items: center; gap: 1mm; width: 35mm; margin-inline-start: auto; padding: 2mm; border: 1px solid #777; text-align: center; font-size: 8pt; }
 .postal-invoice th:first-child { width: 7%; }
 .postal-invoice th:nth-child(2) { width: 26%; }
 .postal-invoice th:last-child { width: 13%; }
 @page { size: A4 portrait; margin: 12mm; }
+@page postal-label { size: 100mm 100mm; margin: 0; }
+@page postal-invoice {
+  size: A4 portrait;
+  margin: 12mm;
+  @bottom-right { content: counter(page) "/" counter(pages); font: 8pt Arial, sans-serif; }
+}
 @media print {
   body:has(.postal-preview), .app-shell:has(.postal-preview) { background: white; min-height: 0; }
   .app-shell:has(.postal-preview) { display: block; }
   .app-shell:has(.postal-preview) > :not(main), .postal-controls { display: none; }
   .app-shell main:has(.postal-preview) { display: block; width: auto; max-width: none; margin: 0; padding: 0; }
-  .postal-invoice { border: 0; padding: 0; }
+  .postal-label { border: 0; }
+  .postal-invoice { border: 0; padding: 0; page: postal-invoice; }
   .postal-invoice thead { display: table-header-group; }
   .postal-invoice tr, .postal-invoice footer, .postal-label { break-inside: avoid; }
 }

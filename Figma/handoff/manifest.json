@@ -18,7 +18,7 @@
     "contentsWeightGrams": 85,
     "tareWeightGrams": 300,
     "maxWeightGrams": 10000,
-    "caveat": "Backend implements lookup, eligibility, routing, container assignment/close, document generation and print attempts. Dispatch to a driver remains outside the current implementation."
+    "caveat": "Backend implements lookup, eligibility, routing, container assignment/close, document generation, print attempts and local dispatch API. No dedicated dispatch screen or external integration is implemented; classification and regulatory document coverage are partial."
   },
   "coverage": {
     "operator_scan": "01-operator-workstation.svg",

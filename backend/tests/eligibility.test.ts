@@ -48,6 +48,35 @@ test("unknown type and category both block eligibility", () => {
   assert.deepEqual(result.issues.map((issue) => issue.code), ["UNKNOWN_MAIL_TYPE", "UNKNOWN_CATEGORY"]);
 });
 
+test("unknown latest operation requires review", () => {
+  const data = structuredClone(seed);
+  const shipment = { ...data.shipments.find((item) => item.id === "shipment-004")! };
+  const operation = data.operations.find((item) => item.shipmentId === shipment.id)!;
+  operation.operationCode = "UNRECOGNIZED";
+
+  const result = checkShipmentEligibility(shipment, data);
+  assert.equal(result.status, "NEEDS_REVIEW");
+  assert.ok(result.issues.some((issue) => issue.code === "UNKNOWN_LAST_OPERATION"));
+});
+
+test("return requires a customer-approved ground even when reason and operation exist", () => {
+  const data = structuredClone(seed);
+  const shipment = { ...data.shipments.find((item) => item.id === "c2-row-2")! };
+
+  const result = checkShipmentEligibility(shipment, data);
+  assert.equal(result.status, "NEEDS_REVIEW");
+  assert.ok(result.issues.some((issue) => issue.code === "RETURN_GROUND_UNCONFIRMED"));
+});
+
+test("forwarding without current destination details requires review", () => {
+  const data = structuredClone(seed);
+  const shipment = { ...data.shipments.find((item) => item.id === "shipment-004")!, destinationIndex: null };
+
+  const result = checkShipmentEligibility(shipment, data);
+  assert.equal(result.status, "NEEDS_REVIEW");
+  assert.ok(result.issues.some((issue) => issue.code === "MISSING_FORWARDING_DESTINATION"));
+});
+
 test("C2 acceptance scenarios on the reference date", (context) => {
   context.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 10, 28) });
   for (const [id, expected] of [

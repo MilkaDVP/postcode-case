@@ -29,6 +29,8 @@ export interface Shipment {
   rank: string | null;
   dispatchMethod: string;
   weightGrams: number;
+  actualGrossWeightGrams: number | null;
+  submitterGrossWeightGrams: number | null;
   destinationIndex: string | null;
   destinationCountryCode: string | null;
   returnReason: string | null;
@@ -171,6 +173,10 @@ export interface ContainerDetails extends Container {
   itemCount: number;
   containerType: ContainerType | null;
   containerModel: ContainerModel | null;
+  category: string | null;
+  attachmentType: string | null;
+  markings: string[];
+  classificationDiagnostic: string | null;
 }
 
 export interface Document {

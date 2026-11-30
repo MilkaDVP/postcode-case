@@ -1,5 +1,6 @@
 import type { ContainerDetails } from "@postcode/contracts";
 import type { DatabaseSnapshot } from "../../repositories/database.types.js";
+import { classifyContainer } from "../documents/containerClassification.js";
 
 export function getContainerDetails(data: DatabaseSnapshot, containerId: string): ContainerDetails | undefined {
   const container = data.containers.find((item) => item.id === containerId);
@@ -15,12 +16,21 @@ export function getContainerDetails(data: DatabaseSnapshot, containerId: string)
         ? null
         : data.containers.find((child) => child.id === item.childContainerId) ?? null,
     }));
+  const shipments = items.flatMap((item) => item.shipment ? [item.shipment] : []);
+  const type = data.containerTypes.find((item) => item.id === container.containerTypeId) ?? null;
+  const classification = type
+    ? classifyContainer(type.name, shipments)
+    : { category: null, attachmentType: null, markings: [], diagnostic: "Тип ёмкости не найден." };
   return {
     ...container,
     items,
     itemCount: items.length,
-    containerType: data.containerTypes.find((item) => item.id === container.containerTypeId) ?? null,
+    containerType: type,
     containerModel: data.containerModels.find((item) => item.id === container.containerModelId) ?? null,
+    category: classification.category,
+    attachmentType: classification.attachmentType,
+    markings: classification.markings,
+    classificationDiagnostic: classification.diagnostic,
   };
 }
 

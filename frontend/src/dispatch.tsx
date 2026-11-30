@@ -254,12 +254,15 @@ export function Containers() {
               {c.grossWeightGrams.toLocaleString('ru-RU')} г{maxWeight > 0 && ` из ${maxWeight.toLocaleString('ru-RU')} г`}
             </p>
             <dl className="container-facts">
+              <div><dt>Категория / вложение</dt><dd>{c.category ?? 'Не определена'} · {c.attachmentType ?? 'не определено'}</dd></div>
+              <div><dt>Отметки</dt><dd>{c.markings.join(', ') || 'Нет'}</dd></div>
               <div><dt>Тип / модель</dt><dd>{c.containerType?.name ?? c.containerTypeId} · {c.containerModel?.name ?? c.containerModelId}</dd></div>
               <div><dt>Масса тары</dt><dd>{c.tareWeightGrams.toLocaleString('ru-RU')} г</dd></div>
               <div><dt>Масса вложений</dt><dd>{c.contentsWeightGrams.toLocaleString('ru-RU')} г</dd></div>
               <div><dt>Предел брутто</dt><dd>{maxWeight ? `${maxWeight.toLocaleString('ru-RU')} г` : 'Не задан'}</dd></div>
               <div><dt>Вложений</dt><dd>{c.itemCount}</dd></div>
             </dl>
+            {c.classificationDiagnostic && <p className="container-constraint" role="note">{c.classificationDiagnostic}</p>}
             <div className="container-capacity" aria-label="Заполнение по массе">
               <div className="container-capacity-track">
                 <span

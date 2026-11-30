@@ -25,6 +25,9 @@ export function createApp() {
   app.use("/api/health", healthRouter);
   app.use("/api/routing", routingRouter);
   app.use("/api/shipments", shipmentsRouter);
+  app.get("/api/references", (_req, res) => {
+    res.json({ success: true, data: repository.getReferenceData() });
+  });
   app.use("/api/containers", containersRouter);
   app.use("/api/documents", documentsRouter);
   app.use("/api/dispatch", dispatchRouter);
