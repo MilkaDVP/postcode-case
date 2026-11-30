@@ -1,3 +1,5 @@
+import type { Document, DocumentDetails } from "@postcode/contracts";
+import type { DatabaseSnapshot } from "../repositories/database.types.js";
 import { Router } from "express";
 import { z } from "zod";
 import { repository } from "../repositories/repository.js";
@@ -15,6 +17,17 @@ function snapshot() {
   if(refreshDocuments(data)) repository.writeDocuments(data);
   return data;
 }
+function documentDetails(data: DatabaseSnapshot, doc: Document): DocumentDetails {
+  const containerIds = data.documentContainers
+    .filter(item => item.documentId === doc.id)
+    .map(item => item.containerId);
+  return {
+    ...doc, containerIds,
+    dispatched: data.containers.some(container =>
+      container.status === "DISPATCHED" && (container.id === doc.containerId || containerIds.includes(container.id))),
+  };
+}
+
 documentsRouter.post("/generate",(req,res)=>{
   const parsed=generation.safeParse(req.body);
   if(!parsed.success) throw new AppError("VALIDATION_ERROR","Некорректные параметры документа",422,parsed.error.issues);
@@ -31,19 +44,13 @@ documentsRouter.get("/",(req,res)=>{
     (!req.query.status || d.status===req.query.status) &&
     (!req.query.containerId || data.documentContainers.some(x=>x.documentId===d.id&&x.containerId===req.query.containerId)) &&
     (!req.query.documentNumber || d.documentNumber===req.query.documentNumber));
-  res.json({success:true,data:docs.map(doc=>({
-    ...doc,
-    containerIds:data.documentContainers.filter(item=>item.documentId===doc.id).map(item=>item.containerId),
-  }))});
+  res.json({success:true,data:docs.map(doc => documentDetails(data, doc))});
 });
 documentsRouter.get("/:id",(req,res)=>{
   const data=snapshot();
   const doc=data.documents.find(d=>d.id===req.params.id);
   if(!doc) throw new AppError("DOCUMENT_NOT_FOUND","Документ не найден",404);
-  res.json({success:true,data:{
-    ...doc,
-    containerIds:data.documentContainers.filter(item=>item.documentId===doc.id).map(item=>item.containerId),
-  }});
+  res.json({success:true,data:documentDetails(data, doc)});
 });
 documentsRouter.get("/:id/print-attempts",(req,res)=>{
   const data=snapshot();

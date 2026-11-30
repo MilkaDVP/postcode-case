@@ -21,6 +21,27 @@ test("health endpoint returns success", async () => {
   await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
 });
 
+test("invalid JSON and oversized bodies produce client errors", async () => {
+  const server = createApp().listen(0);
+  try {
+    await new Promise<void>((resolve) => server.once("listening", resolve));
+    const address = server.address();
+    assert(address && typeof address !== "string");
+    for (const [body, status, code] of [
+      ["{", 400, "INVALID_JSON"],
+      [JSON.stringify({ text: "x".repeat(1024 * 1024) }), 413, "PAYLOAD_TOO_LARGE"],
+    ] as const) {
+      const response = await fetch(`http://127.0.0.1:${address.port}/api/documents/generate`, {
+        method: "POST", headers: { "content-type": "application/json" }, body,
+      });
+      assert.equal(response.status, status);
+      assert.equal((await response.json()).error.code, code);
+    }
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  }
+});
+
 test("seed is reproducible", () => {
   const seedPath = path.resolve(process.cwd(), "data/seed.json");
   const seed = JSON.parse(fs.readFileSync(seedPath, "utf8"));

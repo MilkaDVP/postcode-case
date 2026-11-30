@@ -1,0 +1,23 @@
+name: Verify application
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build, test and start the application
+        run: docker compose up --build --wait --wait-timeout 90 -d
+      - name: Check the UI and seeded API through nginx
+        run: |
+          curl -fsS --retry 5 --retry-connrefused http://localhost:8080/history | grep -q 'id="root"'
+          curl -fsS http://localhost:8080/api/health | jq -e '.data.status == "ok"'
+          curl -fsS http://localhost:8080/api/shipments/80001234567893 | jq -e '.data.id == "shipment-004"'
+      - name: Show service logs on failure
+        if: failure()
+        run: docker compose logs

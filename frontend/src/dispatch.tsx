@@ -286,7 +286,7 @@ export function Containers() {
                 </button>
               </>
             ) : (
-              ['CLOSED', 'DOCUMENTED', 'DISPATCHED'].includes(c.status) && (
+              ['CLOSED', 'DOCUMENTED'].includes(c.status) && (
                 <>
                   <button
                     disabled={action.busy}
@@ -519,7 +519,7 @@ function DocumentView({ id }: { id: string }) {
             )}
           </div>
         )}
-        {printable && d.status !== 'SUPERSEDED' && !pending && (
+        {printable && !d.dispatched && d.status !== 'SUPERSEDED' && !pending && (
           <button
             onClick={() => {
               window.print()
@@ -527,6 +527,15 @@ function DocumentView({ id }: { id: string }) {
             }}
           >
             Печать
+          </button>
+        )}
+        {d.dispatched && <p role="status">Партия передана водителю</p>}
+        {!label && !d.dispatched && d.status === 'PRINTED' && !pending && (
+          <button disabled={action.busy} onClick={() => action.run(async () => {
+            await request('/dispatch', post({ documentId: id }))
+            doc.reload()
+          })}>
+            Передать партию водителю
           </button>
         )}
         {pending && (
@@ -601,36 +610,19 @@ export function History() {
     dateTo: '',
   })
   const [entityUrl, setEntityUrl] = useState<string | null>(null)
-  const [entityResult, setEntityResult] = useState<{
+  const search = useLoad<{
     shipments: { items: Array<Record<string, unknown>>; total: number }
     containers: { items: Array<Record<string, unknown>>; total: number }
     documents: { items: Array<Record<string, unknown>>; total: number }
-  } | null>(null)
-  const [entityLoading, setEntityLoading] = useState(false)
-  const [entityError, setEntityError] = useState('')
+  }>(entityUrl)
+  const [validationError, setValidationError] = useState('')
+  const entityResult = search.data
+  const entityError = validationError || search.error
+  const entityLoading = !!entityUrl && !entityResult && !entityError
 
   function updateEntityQuery(field: keyof typeof entityQuery, value: string) {
     setEntityQuery((current) => ({ ...current, [field]: value }))
   }
-
-  useEffect(() => {
-    if (!entityUrl) return
-    const controller = new AbortController()
-    request<typeof entityResult>(entityUrl, { signal: controller.signal })
-      .then((data) => {
-        if (!controller.signal.aborted) setEntityResult(data)
-      })
-      .catch((error) => {
-        if (!controller.signal.aborted) {
-          setEntityError(error instanceof Error ? error.message : 'Не удалось выполнить поиск')
-          setEntityResult(null)
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setEntityLoading(false)
-      })
-    return () => controller.abort()
-  }, [entityUrl])
 
   function submitEntitySearch(event: FormEvent) {
     event.preventDefault()
@@ -639,14 +631,14 @@ export function History() {
       if (value.trim()) params.set(key, value.trim())
     })
     if (!params.toString()) {
-      setEntityError('Укажите хотя бы один критерий поиска')
-      setEntityResult(null)
+      setValidationError('Укажите хотя бы один критерий поиска')
+      setEntityUrl(null)
       return
     }
-    setEntityLoading(true)
-    setEntityError('')
-    setEntityResult(null)
-    setEntityUrl('/search?' + params.toString())
+    setValidationError('')
+    const url = '/search?' + params.toString()
+    if (url === entityUrl) search.reload()
+    else setEntityUrl(url)
   }
 
   return (

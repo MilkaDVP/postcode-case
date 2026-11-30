@@ -1,0 +1,13 @@
+**
+!frontend/
+!frontend/**
+!backend/
+!backend/**
+!shared/
+!shared/**
+!nginx.conf
+**/node_modules
+**/dist
+**/.env*
+backend/data/runtime
+**/*.tsbuildinfo
