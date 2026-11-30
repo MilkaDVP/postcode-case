@@ -41,14 +41,14 @@ export function resolveShipmentRouting(
     return {
       status: "NOT_FOUND",
       matchedRuleIds,
-      message: "Подходящее правило маршрутизации не найдено.",
+      message: "Направление не найдено. Сверьте индекс назначения и реквизиты отправления.",
     };
   }
   if (matches.length > 1) {
     return {
       status: "AMBIGUOUS",
       matchedRuleIds,
-      message: "Найдено несколько правил маршрутизации; требуется уточнить план направлений.",
+      message: "Подходят несколько направлений. Уточните план направлений перед вложением.",
     };
   }
 

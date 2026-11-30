@@ -50,7 +50,7 @@ test("seed is reproducible", () => {
   assert.equal(new Set(seed.shipments.map((item: { barcode: string }) => item.barcode)).size, seed.shipments.length);
   assert.equal(seed.containers.length, 1);
   assert.equal(seed.containerItems.filter((item: { removedAt: string | null }) => item.removedAt === null).length, 1);
-  assert.equal(seed.routingPlans.length, 3);
+  assert.equal(seed.routingPlans.length, 5);
   assert.equal(seed.printJobs.filter((job: { result: string }) => job.result === "ERROR").length, 1);
 });
 

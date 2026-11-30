@@ -27,10 +27,10 @@ function AppShell() {
       </header>
 
       <nav className="navrail" aria-label="Основная навигация">
-        <NavLink to="/" end title="Обработка"><span>↗</span><small>Обработка</small></NavLink>
-        <NavLink to="/containers" title="Ёмкости"><span>▣</span><small>Ёмкости</small></NavLink>
-        <NavLink to="/documents" title="Документы"><span>▤</span><small>Документы</small></NavLink>
-        <NavLink to="/history" title="История"><span>◷</span><small>История</small></NavLink>
+        <NavLink to="/" end title="Обработка"><span aria-hidden="true">↗</span><small>Обработка</small></NavLink>
+        <NavLink to="/containers" title="Ёмкости"><span aria-hidden="true">▣</span><small>Ёмкости</small></NavLink>
+        <NavLink to="/documents" title="Документы"><span aria-hidden="true">▤</span><small>Документы</small></NavLink>
+        <NavLink to="/history" title="История"><span aria-hidden="true">◷</span><small>История</small></NavLink>
       </nav>
 
       <main className="workspace">

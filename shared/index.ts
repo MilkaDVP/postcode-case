@@ -163,6 +163,18 @@ export interface ContainerModel {
   updatedAt: string;
 }
 
+export interface ContainerCatalog {
+  types: ContainerType[];
+  models: ContainerModel[];
+}
+
+export interface UpdateContainerRequest {
+  containerTypeId?: string;
+  containerModelId?: string;
+  containerNumber?: string | null;
+  sealNumber?: string | null;
+}
+
 export interface ContainerDetails extends Container {
   items: Array<ContainerItem & {
     shipment: Shipment | null;

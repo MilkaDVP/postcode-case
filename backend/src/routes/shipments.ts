@@ -160,15 +160,16 @@ shipmentsRouter.post("/:id/eligibility-check", (req, res) => {
     throw new AppError("SHIPMENT_DISPATCHED", "Переданное отправление нельзя повторно проверять или изменять", 409);
   }
 
-  const result = checkShipmentEligibility(shipment, data);
-  saveShipmentRouting(shipment, shipment.originOffice, data);
-  shipment.eligibilityStatus = result.status;
-  shipment.status = result.status === "ELIGIBLE"
-    ? (shipment.activeContainerId ? "ASSIGNED" : "VERIFIED")
-    : result.status === "BLOCKED"
-      ? "BLOCKED"
-      : "NEEDS_REVIEW";
-  shipment.updatedAt = result.checkedAt;
+  const activeContainerId = shipment.activeContainerId ?? data.containerItems.find(
+    (item) => item.shipmentId === shipment.id && item.removedAt === null,
+  )?.containerId;
+  const result = checkShipmentEligibility({ ...shipment, activeContainerId: activeContainerId ?? null }, data);
+  if (!activeContainerId) {
+    saveShipmentRouting(shipment, shipment.originOffice, data);
+    shipment.eligibilityStatus = result.status;
+    shipment.status = result.status === "ELIGIBLE" ? "VERIFIED" : result.status;
+    shipment.updatedAt = result.checkedAt;
+  }
   data.auditLogs.push({
     id: randomUUID(),
     eventType: "ELIGIBILITY_CHECKED",

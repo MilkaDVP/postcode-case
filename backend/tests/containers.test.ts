@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import fs from "node:fs";
 import path from "node:path";
-import { addShipmentToContainer, autoAssignShipment, closeContainer, createContainer, removeContainerItem } from "../src/modules/containers/manageContainers.js";
+import { addShipmentToContainer, autoAssignShipment, closeContainer, createContainer, removeContainerItem, updateContainer } from "../src/modules/containers/manageContainers.js";
 import { AppError } from "../src/shared/errors/AppError.js";
 import type { DatabaseSnapshot } from "../src/repositories/database.types.js";
 
@@ -111,4 +111,23 @@ test("close fixes container state and blocks empty or ineligible containers", ()
   empty.containers[0]!.contentsWeightGrams = 0;
   empty.containers[0]!.grossWeightGrams = empty.containers[0]!.tareWeightGrams;
   expectAppError(() => closeContainer(empty, "container-001"), "CONTAINER_CLOSE_BLOCKED");
+});
+
+test("container details reject incompatible direction, overweight and dispatched state without changing data", () => {
+  const data = structuredClone(seed);
+  const shipment = data.shipments.find((item) => item.id === "shipment-001")!;
+  const container = data.containers[0]!;
+  const original = structuredClone(container);
+  shipment.containerDirectionId = "OTHER";
+  expectAppError(() => updateContainer(data, container.id, { containerModelId: "DEMO-BAG-LARGE" }), "CONTAINER_DIRECTION_MISMATCH");
+  assert.deepEqual(container, original);
+
+  shipment.containerDirectionId = container.directionId;
+  shipment.weightGrams = 14900;
+  expectAppError(() => updateContainer(data, container.id, { containerModelId: "DEMO-BAG-LARGE" }), "CONTAINER_WEIGHT_EXCEEDED");
+  assert.deepEqual(container, original);
+
+  container.status = "DISPATCHED";
+  expectAppError(() => updateContainer(data, container.id, { sealNumber: "999" }), "CONTAINER_NOT_OPEN");
+  assert.equal(container.sealNumber, original.sealNumber);
 });

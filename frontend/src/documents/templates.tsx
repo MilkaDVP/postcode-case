@@ -68,7 +68,7 @@ export function InvoiceTemplate({ data }: { data: InvoiceData }) {
     <dl>
       <dt>Из</dt><dd>{data.origin}</dd>
       <dt>В адрес</dt><dd>{data.destination}</dd>
-      <dt>Почта отправлена</dt><dd>{data.dispatch}</dd>
+      <dt>Почта отправлена</dt><dd>{data.dispatch === 'GROUND' ? 'Наземная пересылка' : data.dispatch === 'AIR' ? 'Авиа' : data.dispatch}</dd>
     </dl>
     <h3>Виды ёмкостей</h3>
     <p>{data.marks.map(({name, count}) => name + ' — ' + count).join(' · ') || '—'}</p>

@@ -53,3 +53,14 @@ test("routing refresh clears stale directions when no rule matches", () => {
   assert.equal(shipment.containerDirectionId, null);
   assert.equal(shipment.invoiceDirectionId, null);
 });
+
+test("demo routes cover return and expired storage while preserving the no-route example", () => {
+  for (const id of ["c2-row-2", "c2-row-4", "c2-row-256"]) {
+    const shipment = seed.shipments.find(item => item.id === id)!;
+    const result = resolveShipmentRouting(shipment, shipment.originOffice, seed.routingPlans);
+    assert.equal(result.status, "RESOLVED", id);
+    assert.equal(result.containerDirectionId, "DEMO-114000-OUT", id);
+  }
+  const unresolved = seed.shipments.find(item => item.id === "c2-row-18")!;
+  assert.equal(resolveShipmentRouting(unresolved, unresolved.originOffice, seed.routingPlans).status, "NOT_FOUND");
+});

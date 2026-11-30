@@ -49,6 +49,16 @@ test("routing and container endpoints complete assignment and removal", async ()
     assert.equal(assignmentBody.data.container.itemCount, 2);
     assert.equal(assignmentBody.data.container.grossWeightGrams, 635);
 
+    const duplicateCheck = await fetch(`${baseUrl}/shipments/shipment-004/eligibility-check`, { method: "POST" });
+    assert.equal(duplicateCheck.status, 200);
+    const check = (await duplicateCheck.json()).data;
+    assert.equal(check.status, "BLOCKED");
+    assert.ok(check.issues.some((issue: { code: string }) => issue.code === "ALREADY_ASSIGNED"));
+    const assigned = repository.read().shipments.find((shipment) => shipment.id === "shipment-004")!;
+    assert.equal(assigned.status, "ASSIGNED");
+    assert.equal(assigned.eligibilityStatus, "ELIGIBLE");
+    assert.equal(assigned.containerDirectionId, "DEMO-DIRECTION-01");
+
     const removalResponse = await fetch(
       `${baseUrl}/containers/container-001/items/${assignmentBody.data.item.id}`,
       { method: "DELETE" },
@@ -69,6 +79,35 @@ test("routing and container endpoints complete assignment and removal", async ()
     assert.ok(containerBody.data.containerModel);
     assert.equal(containerBody.data.containerModel.maxWeightGrams, 10000);
 
+    const catalog = await fetch(`${baseUrl}/containers/catalog`);
+    assert.equal(catalog.status, 200);
+    const { data: catalogData } = await catalog.json();
+    assert.ok(catalogData.types.some((type: { id: string }) => type.id === "DEMO-BOX"));
+    assert.ok(catalogData.models.some((model: { id: string }) => model.id === "DEMO-BAG-LARGE"));
+
+    const patch = (body: object) => fetch(`${baseUrl}/containers/container-001`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const incompatible = await patch({ containerTypeId: "DEMO-BOX", containerModelId: "DEMO-BOX-STANDARD" });
+    assert.equal(incompatible.status, 409);
+    assert.equal((await incompatible.json()).error.code, "INCOMPATIBLE_SHIPMENT");
+    const invalidModel = await patch({ containerModelId: "DEMO-BOX-STANDARD" });
+    assert.equal(invalidModel.status, 422);
+
+    const updated = await patch({ containerModelId: "DEMO-BAG-LARGE", containerNumber: "000017", sealNumber: "001943" });
+    assert.equal(updated.status, 200);
+    const updatedContainer = (await updated.json()).data;
+    assert.equal(updatedContainer.grossWeightGrams, 585);
+    assert.equal(updatedContainer.containerNumber, "000017");
+    assert.equal(updatedContainer.sealNumber, "001943");
+    assert.equal(updatedContainer.itemCount, 1);
+    const cleared = await patch({ sealNumber: null });
+    assert.equal((await cleared.json()).data.sealNumber, null);
+    assert.equal(repository.read().containers[0]!.containerModelId, "DEMO-BAG-LARGE");
+    assert.ok(repository.read().auditLogs.some((event) => event.description === "Уточнены реквизиты ёмкости"));
+
     const close = () => fetch(`${baseUrl}/containers/container-001/close`, {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ containerNumber: "000017", sealNumber: "001943" }),
@@ -87,6 +126,10 @@ test("routing and container endpoints complete assignment and removal", async ()
     assert.equal(closed.status, 200);
     assert.equal((await closed.json()).data.status, "CLOSED");
 
+    const locked = await patch({ sealNumber: "000002" });
+    assert.equal(locked.status, 409);
+    assert.equal((await locked.json()).error.code, "CONTAINER_NOT_OPEN");
+
     const generationResponse = await fetch(`${baseUrl}/documents/generate`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -95,8 +138,11 @@ test("routing and container endpoints complete assignment and removal", async ()
     assert.equal(generationResponse.status, 200);
     const generated = await generationResponse.json() as { data: { id: string } };
     const documentResponse = await fetch(`${baseUrl}/documents/${generated.data.id}`);
-    const documentBody = await documentResponse.json() as { data: { containerIds: string[] } };
+    const documentBody = await documentResponse.json() as { data: { containerIds: string[]; content: string } };
     assert.deepEqual(documentBody.data.containerIds, ["container-001"]);
+    const payload = JSON.parse(documentBody.data.content);
+    assert.equal(payload.model, "Демонстрационная большая модель");
+    assert.equal(payload.grossGrams, 750);
     const documentsResponse = await fetch(`${baseUrl}/documents`);
     const documentsBody = await documentsResponse.json() as {
       data: Array<{ id: string; containerIds: string[] }>;

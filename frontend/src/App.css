@@ -625,3 +625,50 @@
 .barcode-photo button { padding: 7px 12px; background: white; border: 1px solid #a9bfbb; border-radius: 6px; color: #18524d; cursor: pointer; }
 dialog.close-dialog { border: 1px solid var(--border); color: inherit; }
 dialog.close-dialog::backdrop { background: rgb(15 23 42 / 45%); }
+
+@media screen {
+  .workspace > .search-card > h1,
+  .page-heading h1 {
+    color: #173641;
+    line-height: 1.18;
+    letter-spacing: -.02em;
+  }
+
+  .workspace input,
+  .workspace select,
+  .workspace textarea {
+    color: #17202b;
+    accent-color: #126963;
+  }
+
+  .search-card .entity-search-group summary {
+    padding-block: 6px;
+    cursor: pointer;
+    font-weight: 650;
+  }
+
+  .status {
+    padding: 4px 8px;
+    font-size: 12px;
+  }
+
+  .primary-action,
+  .postal-controls button,
+  .close-dialog button {
+    min-height: 40px;
+  }
+}
+
+@media screen and (max-width: 430px) {
+  .process-progress {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .progress-step {
+    flex-direction: row;
+    justify-content: flex-start;
+    text-align: left;
+    overflow-wrap: normal;
+  }
+}
