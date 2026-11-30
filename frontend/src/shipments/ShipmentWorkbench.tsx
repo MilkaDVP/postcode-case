@@ -1,5 +1,4 @@
 import BarcodePhoto from './BarcodePhoto'
-import OperatorAssistant from './OperatorAssistant'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -107,7 +106,7 @@ function AppSteps({ hasShipment }: { hasShipment: boolean }) {
   )
 }
 
-export default function ShipmentWorkbench({ assistantCodes }: { assistantCodes: string[] }) {
+export default function ShipmentWorkbench() {
   const [params] = useSearchParams()
   const [barcode, setBarcode] = useState(() => params.get('barcode') ?? '')
   const [shipment, setShipment] = useState<Shipment | null>(null)
@@ -318,8 +317,6 @@ export default function ShipmentWorkbench({ assistantCodes }: { assistantCodes: 
   const alreadyAssigned = !dispatched && Boolean(shipment?.activeContainerId)
   const cannotEdit = alreadyAssigned || dispatched
   const canCorrect = eligibility?.issues.some(issue => issue.code !== 'RETURN_GROUND_UNCONFIRMED')
-  const helpCodes = [...(eligibility?.issues.map(issue => issue.code) ?? []), assignmentError?.code]
-    .filter((code): code is string => !!code && assistantCodes.includes(code))
 
   return (
     <>
@@ -455,7 +452,6 @@ export default function ShipmentWorkbench({ assistantCodes }: { assistantCodes: 
               {assignmentError && <p className="inline-message inline-error" role="alert">{assignmentError.message}</p>}
               {!busy && eligibility?.eligible && !shipment.activeContainerId && <Link className="primary-action" to={'/containers?shipment='+encodeURIComponent(shipment.id)+'&barcode='+encodeURIComponent(shipment.barcode)}>{shipment.containerDirectionId ? 'Подобрать ёмкость' : 'Уточнить направление'}</Link>}
               {canCorrect && !cannotEdit && !editOpen && <button className="primary-action" type="button" onClick={beginEdit}>Исправить реквизиты</button>}
-              {!busy && helpCodes.length > 0 && <OperatorAssistant key={shipment.id + helpCodes.join(',')} codes={helpCodes} />}
               {eligibility && !eligibility.eligible && <small className="checked-at">Проверено: {formatDate(eligibility.checkedAt)}</small>}
             </section>
 

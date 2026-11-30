@@ -15,12 +15,7 @@ const sections = [
   { path: '/history', label: 'История', icon: 'M3 12a9 9 0 1 1 3 6.7M3 7v5h5m4-5v5l3 2' },
 ]
 
-function AppShell({ name, demoData, assistantCodes, signOut }: {
-  name: string
-  demoData: boolean
-  assistantCodes: string[]
-  signOut: () => Promise<void>
-}) {
+function AppShell({ name, demoData, signOut }: { name: string; demoData: boolean; signOut: () => Promise<void> }) {
   const [logoutError, setLogoutError] = useState('')
   const [leaving, setLeaving] = useState(false)
   async function leave() {
@@ -64,7 +59,7 @@ function AppShell({ name, demoData, assistantCodes, signOut }: {
 
       <main className="workspace">
         <Routes>
-          <Route path="/" element={<ShipmentWorkbench assistantCodes={assistantCodes} />} />
+          <Route path="/" element={<ShipmentWorkbench />} />
           <Route path="/containers" element={<Containers />} />
           <Route path="/documents" element={<DocumentJournal />} />
           <Route path="/documents/samples" element={<DocumentPreview />} />
@@ -76,6 +71,5 @@ function AppShell({ name, demoData, assistantCodes, signOut }: {
 }
 
 export default function App() {
-  return <AuthGate>{(session, signOut) => <AppShell name={session.operator.name} demoData={session.demoData}
-    assistantCodes={session.assistantCodes ?? []} signOut={signOut} />}</AuthGate>
+  return <AuthGate>{(operator, signOut, demoData) => <AppShell name={operator.name} demoData={demoData} signOut={signOut} />}</AuthGate>
 }

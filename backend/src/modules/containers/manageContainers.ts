@@ -405,6 +405,12 @@ export function autoAssignShipment(
   }
 
   const compatibleModelIds = new Set(compatibleModels.map((model) => model.id));
+  const allowsComposition = (typeId: string, shipments: Shipment[]) => {
+    const type = data.containerTypes.find(item => item.id === typeId)!;
+    if (!containerCompatibility.some(entry => entry.containerType === type.name)) return true;
+    const { category } = classifyContainer(type.name, shipments);
+    return category !== null && compatibilityFor(category, type.name) === true;
+  };
   const openContainer = data.containers
     .filter((container) =>
       container.status === "OPEN"
@@ -414,14 +420,20 @@ export function autoAssignShipment(
     .sort((left, right) => left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id))
     .find((container) => {
       const model = compatibleModels.find((item) => item.id === container.containerModelId)!;
-      return container.tareWeightGrams + contentsWeight(data, container.id) + shipment.weightGrams
-        <= model.maxWeightGrams;
+      if (container.tareWeightGrams + contentsWeight(data, container.id) + shipment.weightGrams > model.maxWeightGrams) return false;
+      const currentShipments = data.containerItems
+        .filter(item => item.containerId === container.id && item.removedAt === null && item.shipmentId !== null)
+        .flatMap(item => data.shipments.find(current => current.id === item.shipmentId) ?? []);
+      return allowsComposition(model.containerTypeId, [...currentShipments, shipment]);
     });
 
   let container = openContainer;
   let created = false;
   if (!container) {
-    const model = compatibleModels[0]!;
+    const model = compatibleModels.find(candidate => allowsComposition(candidate.containerTypeId, [shipment]));
+    if (!model) {
+      throw new AppError("NO_COMPATIBLE_CONTAINER", "По матрице совместимости нет подходящей ёмкости для категории отправления", 409);
+    }
     const containerType = data.containerTypes.find((item) => item.id === model.containerTypeId)!;
     container = createContainerRecord(data, {
       originOffice: shipment.originOffice,

@@ -42,13 +42,13 @@
 <text x="412" y="90" fill="#334443" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="650">История</text>
 <text x="22" y="145" fill="#173641" font-family="Inter, Arial, sans-serif" font-size="24" font-weight="700">Комплектация ёмкостей</text>
 <rect x="22" y="164" width="676" height="292" rx="12" fill="#ffffff" stroke="#e3e7e6"/>
-<rect x="42" y="183" width="202" height="38" rx="8" fill="#126963" stroke="#126963"/>
-<text x="54" y="208" fill="#ffffff" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="650">Подобрать и вложить</text>
+<rect x="42" y="183" width="220" height="38" rx="8" fill="#126963" stroke="#126963"/>
+<text x="54" y="208" fill="#ffffff" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="650">Вложить автоматически</text>
 <text x="42" y="254" fill="#173641" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="700">CNT-DEMO-001 · Открыта</text>
 <text x="42" y="285" fill="#173641" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400">DEMO-DIRECTION-01 · Брутто 635 г из 10 000 г</text>
 <text x="42" y="312" fill="#173641" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400">Демонстрационная тара · 2 вложения</text>
-<rect x="42" y="343" width="191" height="38" rx="8" fill="#ffffff" stroke="#126963"/>
-<text x="54" y="368" fill="#126963" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="650">Изменить реквизиты</text>
+<rect x="42" y="343" width="198" height="38" rx="8" fill="#ffffff" stroke="#126963"/>
+<text x="54" y="368" fill="#126963" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="650">Изменить реквизиты тары</text>
 <rect x="250" y="343" width="172" height="38" rx="8" fill="#ffffff" stroke="#126963"/>
 <text x="262" y="368" fill="#126963" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="650">Закрыть ёмкость</text>
 </g>
@@ -81,7 +81,7 @@
 <text x="361" y="271" fill="#173641" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="650">Номер пломбы</text>
 <rect x="361" y="280" width="303" height="40" rx="8" fill="#ffffff" stroke="#e3e7e6"/>
 <text x="372" y="306" fill="#52605f" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400">QA-02</text>
-<text x="42" y="349" fill="#173641" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400">Вид вложения · Письмо     Брутто · 550 г из 10 000 г</text>
+<text x="42" y="349" fill="#173641" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400">Масса брутто · 550 г из 10 000 г</text>
 <rect x="42" y="377" width="202" height="38" rx="8" fill="#126963" stroke="#126963"/>
 <text x="54" y="402" fill="#ffffff" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="650">Сохранить реквизиты</text>
 </g>

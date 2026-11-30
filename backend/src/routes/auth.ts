@@ -6,14 +6,12 @@ import { env } from "../config/env.js";
 import type { Operator } from "../modules/auth/operatorStore.js";
 import { repository } from "../repositories/repository.js";
 import { AppError } from "../shared/errors/AppError.js";
-import { assistantEnabled, operatorSteps } from "../modules/assistant/gigachat.js";
 
 const cookieName = "postcode_session";
 const cookieOptions = { httpOnly: true, sameSite: "lax" as const, secure: env.secureSessionCookie, path: "/api" };
 const login = z.string().trim().toLowerCase().regex(/^[a-z0-9._-]{3,40}$/);
 const credentials = z.object({ login, password: z.string().min(1).max(128) }).strict();
 const registration = credentials.extend({ name: z.string().trim().min(2).max(80), password: z.string().min(10).max(128) });
-const assistantCodes = assistantEnabled ? Object.keys(operatorSteps) : [];
 
 function cookie(req: Request) {
   return req.get("cookie")?.match(/(?:^|;\s*)postcode_session=([\w-]{43})(?:;|$)/)?.[1];
@@ -23,7 +21,7 @@ function openSession(req: Request, res: Response, operator: Operator, status: nu
   repository.operators.endSession(cookie(req));
   const { token, maxAge, session } = repository.operators.createSession(operator);
   res.cookie(cookieName, token, { ...cookieOptions, maxAge });
-  res.status(status).json({ success: true, data: { ...session, demoData: repository.hasTestData(), assistantCodes } });
+  res.status(status).json({ success: true, data: { ...session, demoData: repository.hasTestData() } });
 }
 
 function requireIntent(req: Request): void {
@@ -58,7 +56,7 @@ authRouter.use((_req, res, next) => {
 });
 authRouter.get("/session", (req, res) => {
   const session = repository.operators.getSession(cookie(req));
-  res.json({ success: true, data: session ? { ...session, demoData: repository.hasTestData(), assistantCodes } : null });
+  res.json({ success: true, data: session ? { ...session, demoData: repository.hasTestData() } : null });
 });
 authRouter.post("/register", makeAttemptLimit(10), async (req, res) => {
   requireIntent(req);

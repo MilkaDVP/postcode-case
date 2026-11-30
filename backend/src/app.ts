@@ -1,7 +1,6 @@
 import { repository } from "./repositories/repository.js";
 import express from "express";
 import { authRouter, requireOperator } from "./routes/auth.js";
-import { assistantRouter } from "./routes/assistant.js";
 import { healthRouter } from "./routes/health.js";
 import { routingRouter } from "./routes/routing.js";
 import { shipmentsRouter } from "./routes/shipments.js";
@@ -25,7 +24,6 @@ export function createApp() {
   app.use("/api/health", healthRouter);
   app.use("/api/auth", authRouter);
   app.use("/api", requireOperator);
-  app.use("/api/assistant", assistantRouter);
   app.use("/api/routing", routingRouter);
   app.use("/api/shipments", shipmentsRouter);
   app.get("/api/references", (_req, res) => {

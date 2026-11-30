@@ -288,7 +288,7 @@
       "operationCode": "RETURN",
       "operationName": "Возврат",
       "operationDate": "2026-11-27T07:30:00.000Z",
-      "reason": null,
+      "reason": "Истёк срок хранения",
       "source": "C2_DEMO",
       "createdAt": "2026-11-27T07:31:00.000Z"
     },
