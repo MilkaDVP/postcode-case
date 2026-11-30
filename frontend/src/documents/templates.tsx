@@ -111,7 +111,7 @@ export function InvoiceTemplate({ data }: { data: InvoiceData }) {
     </aside>
     <h3>Виды ёмкостей</h3>
     <p>{data.marks.map(({name, count}) => name + ' — ' + count).join(' · ') || '________________'}</p>
-    <p>Почта отправлена: {data.dispatch || '______ ч. ______ мин.'}</p>
+    <p>Почта отправлена: {data.dispatch === 'GROUND' ? 'Наземная пересылка' : data.dispatch === 'AIR' ? 'Авиа' : data.dispatch || '______ ч. ______ мин.'}</p>
     <h3>Количество ёмкостей, вес (кг)</h3>
     <table className="postal-invoice-summary">
       <thead><tr>{data.columns?.map((column) => <th key={column.code}>{column.label}</th>)}</tr></thead>

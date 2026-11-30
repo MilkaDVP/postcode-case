@@ -1,11 +1,14 @@
+import './container-details.css'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiRequestError, request } from './shipments/api'
 import { InvoiceTemplate, LabelTemplate } from './documents/templates'
 import type { InvoiceData, LabelData } from './documents/templates'
 import type {
+  ContainerCatalog,
   ContainerDetails,
+  UpdateContainerRequest,
   Document,
   DocumentDetails,
   PrintJob,
@@ -32,6 +35,15 @@ const labels: Record<string, string> = {
   PRINT_ATTEMPTED: 'Попытка печати', SUCCESS: 'Успешно', ERROR: 'Ошибка',
 }
 const labelFor = (code: string) => labels[code] ?? code
+const docTitle = (doc: Document) =>
+  `${doc.documentType === 'FORM_23A' ? 'Форма 23а' : 'Ярлык'} № ${doc.documentNumber || doc.id} · версия ${doc.version} · ${labelFor(doc.status)}`
+const grams = (value: number) => `${value.toLocaleString('ru-RU')} г`
+
+function contentsLabel(container: Container) {
+  const types = [...new Set(container.items.map(item => item.shipment?.mailType ||
+    (item.childContainer ? 'Вложенная ёмкость' : 'Вид не определён')))]
+  return types.join(', ') || 'Пока нет вложений'
+}
 type JournalEvent = { id: string; occurredAt: string; description: string | null; eventType: string }
 type ContainerMatch = Container & { documents: Document[]; events: JournalEvent[] }
 type Matches<T> = { items: T[]; total: number }
@@ -67,11 +79,14 @@ function useAction() {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [details, setDetails] = useState<unknown>(null)
+  function clearFeedback() {
+    setMessage('')
+    setDetails(null)
+  }
   async function run(action: () => Promise<void>) {
     if (busy) return
     setBusy(true)
-    setMessage('')
-    setDetails(null)
+    clearFeedback()
     try {
       await action()
     } catch (e) {
@@ -81,7 +96,7 @@ function useAction() {
       setBusy(false)
     }
   }
-  return { busy, message, details, setMessage, run }
+  return { busy, message, details, setMessage, clearFeedback, run }
 }
 
 function SearchResultGroup<T extends { id: string }>({
@@ -153,12 +168,20 @@ export function Containers() {
   const [selected, setSelected] = useState<string[]>([])
   const [batch, setBatch] = useState('')
   const [closingContainer, setClosingContainer] = useState<Container | null>(null)
+  const [editingContainer, setEditingContainer] = useState<Container | null>(null)
+  const catalog = useLoad<ContainerCatalog>(editingContainer ? '/containers/catalog' : null)
+  const activeDialog = closingContainer ?? editingContainer
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
-    if (closingContainer && !dialog.current?.open) dialog.current?.showModal()
-  }, [closingContainer])
+    if (activeDialog && !dialog.current?.open) dialog.current?.showModal()
+  }, [activeDialog])
   const [containerNumber, setContainerNumber] = useState('')
   const [sealNumber, setSealNumber] = useState('')
+  const [typeId, setTypeId] = useState('')
+  const [modelId, setModelId] = useState('')
+  const models = catalog.data?.models.filter(model => model.containerTypeId === typeId) ?? []
+  const model = models.find(item => item.id === modelId)
+  const revisedMass = model && editingContainer ? model.tareWeightGrams + editingContainer.contentsWeightGrams : null
   const shipment = shipmentLoad.data
   async function mutate(path: string, init: RequestInit) {
     await request(path, init)
@@ -176,7 +199,7 @@ export function Containers() {
   }
   async function generate(body: unknown) {
     const doc = await request<Document>('/documents/generate', post(body))
-    setParams({ document: doc.id })
+    setParams(paperwork ? { view: 'documents', document: doc.id } : { document: doc.id })
   }
   const generated = params.get('document')
   if (generated) return <DocumentView key={generated} id={generated} />
@@ -195,42 +218,34 @@ export function Containers() {
       )}
       {shipmentId && (
         <p>
-          Отправление {shipmentId}　
-          <button
-            disabled={action.busy}
-            onClick={() =>
-              action.run(async () => {
-                setRoute(
-                  await request<Route>(
-                    '/routing/resolve',
-                    post({ shipmentId }),
-                  ),
-                )
-              })
-            }
-          >
-            Определить направления
-          </button>{' '}
           <button
             className="primary-action"
-            disabled={action.busy || !!shipment?.activeContainerId}
-            onClick={() =>
-              action.run(autoAssign)
-            }
+            disabled={action.busy || Boolean(shipmentBarcode && !shipment) || !!shipment?.activeContainerId}
+            onClick={() => action.run(autoAssign)}
           >
             Подобрать и вложить
+          </button>{' '}
+          <button
+            disabled={action.busy || Boolean(shipmentBarcode && !shipment) || !!shipment?.activeContainerId}
+            onClick={() => action.run(async () => {
+              setRoute(await request<Route>('/routing/resolve', post({ shipmentId })))
+              shipmentLoad.reload()
+            })}
+          >
+            Проверить направление
           </button>
         </p>
       )}
-      {route && (
-        <p>
-          Ёмкость: {route.containerDirectionId || '—'} · Накладная:{' '}
-          {route.invoiceDirectionId || '—'} · {route.message || route.status}
-        </p>
-      )}
+      {route && <p role="status">
+        {route.status === 'RESOLVED'
+          ? `Направление ёмкости ${route.containerDirectionId} · направление накладной ${route.invoiceDirectionId}`
+          : route.message}{' '}
+        {route.status === 'NOT_FOUND' && shipmentBarcode &&
+          <Link to={'/?barcode=' + enc(shipmentBarcode)}>Открыть карточку отправления</Link>}
+      </p>}
       <ActionFeedback
-        message={closingContainer ? '' : action.message || list.error || (!list.data ? 'Загрузка…' : '')}
-        details={closingContainer ? null : action.details}
+        message={activeDialog ? '' : action.message || list.error || (!list.data ? 'Загрузка…' : '')}
+        details={activeDialog ? null : action.details}
       />
       {list.data?.length === 0 && <p>Ёмкостей пока нет.</p>}
       {paperwork && !!list.data?.length && !list.data.some(c => ['CLOSED', 'DOCUMENTED'].includes(c.status)) &&
@@ -241,8 +256,9 @@ export function Containers() {
         const weightPercent = maxWeight > 0
           ? Math.min(100, Math.round((c.grossWeightGrams / maxWeight) * 100))
           : 0
+        const assigned = list.data?.find(container => container.id === shipment?.activeContainerId)
         const assignmentIssue = shipment
-          ? getAssignmentIssue(c, shipment)
+          ? getAssignmentIssue(c, shipment, assigned?.barcode)
           : shipmentId
             ? 'Дождитесь загрузки отправления и повторите выбор.'
             : 'Сначала найдите отправление.'
@@ -254,9 +270,13 @@ export function Containers() {
               {c.grossWeightGrams.toLocaleString('ru-RU')} г{maxWeight > 0 && ` из ${maxWeight.toLocaleString('ru-RU')} г`}
             </p>
             <dl className="container-facts">
+              <div><dt>Вид ёмкости</dt><dd>{c.containerType?.name ?? c.containerTypeId}</dd></div>
+              <div><dt>Модель тары</dt><dd>{c.containerModel?.name ?? c.containerModelId}</dd></div>
+              <div><dt>Виды вложений</dt><dd>{contentsLabel(c)}</dd></div>
+              <div><dt>Номер тары</dt><dd>{c.containerNumber || '—'}</dd></div>
+              <div><dt>Номер пломбы</dt><dd>{c.sealNumber || '—'}</dd></div>
               <div><dt>Категория / вложение</dt><dd>{c.category ?? 'Не определена'} · {c.attachmentType ?? 'не определено'}</dd></div>
               <div><dt>Отметки</dt><dd>{c.markings.join(', ') || 'Нет'}</dd></div>
-              <div><dt>Тип / модель</dt><dd>{c.containerType?.name ?? c.containerTypeId} · {c.containerModel?.name ?? c.containerModelId}</dd></div>
               <div><dt>Масса тары</dt><dd>{c.tareWeightGrams.toLocaleString('ru-RU')} г</dd></div>
               <div><dt>Масса вложений</dt><dd>{c.contentsWeightGrams.toLocaleString('ru-RU')} г</dd></div>
               <div><dt>Предел брутто</dt><dd>{maxWeight ? `${maxWeight.toLocaleString('ru-RU')} г` : 'Не задан'}</dd></div>
@@ -275,7 +295,9 @@ export function Containers() {
             <ul>
               {c.items.map((i) => (
                 <li key={i.id}>
-                  {i.shipment?.barcode || i.id}　
+                  {i.shipment ? (
+                    <><Link to={'/?barcode=' + enc(i.shipment.barcode)}>{i.shipment.barcode}</Link> · {i.shipment.mailType} · {grams(i.shipment.weightGrams)}{' '}</>
+                  ) : i.childContainer?.barcode ?? i.id}
                   {open && (
                     <button
                       disabled={action.busy}
@@ -320,7 +342,20 @@ export function Containers() {
                   onClick={() => {
                     setContainerNumber(c.containerNumber ?? '')
                     setSealNumber(c.sealNumber ?? '')
-                    action.setMessage('')
+                    setTypeId(c.containerTypeId)
+                    setModelId(c.containerModelId)
+                    action.clearFeedback()
+                    setEditingContainer(c)
+                  }}
+                >
+                  Изменить реквизиты
+                </button>{' '}
+                <button
+                  disabled={action.busy}
+                  onClick={() => {
+                    setContainerNumber(c.containerNumber ?? '')
+                    setSealNumber(c.sealNumber ?? '')
+                    action.clearFeedback()
                     setClosingContainer(c)
                   }}
                 >
@@ -384,7 +419,8 @@ export function Containers() {
               onChange={(e) => setBatch(e.target.value)}
             />
           </label>
-          <button disabled={action.busy || !batch.trim()}>
+          <p className="container-constraint">Введите учётный номер партии, чтобы найти накладную и повторно сформировать её при необходимости.</p>
+          <button className="primary-action" disabled={action.busy || !batch.trim()}>
             Сформировать ф.23а
           </button>
         </form>
@@ -404,9 +440,10 @@ export function Containers() {
                   ? ` из ${closingContainer.containerModel.maxWeightGrams.toLocaleString('ru-RU')} г`
                   : ' · модель не найдена'}
               </li>
-              <li>Backend дополнительно проверит допуск вложений, направление и совместимость.</li>
+              <li>При закрытии система проверит допуск вложений, направление и совместимость.</li>
             </ul>
             <ActionFeedback message={action.message} details={action.details} />
+            {action.details != null && <p>Вернитесь к составу. Исключите отправление, указанное в причине отказа, или исправьте его данные в карточке обработки и вложите заново.</p>}
             <label>Номер ёмкости <input value={containerNumber} onChange={e => setContainerNumber(e.target.value)} /></label>
             <label>Номер пломбы <input value={sealNumber} onChange={e => setSealNumber(e.target.value)} /></label>
             <div className="close-dialog-actions">
@@ -429,20 +466,68 @@ export function Containers() {
               >
                 Подтвердить закрытие
               </button>
-              <button disabled={action.busy} onClick={() => setClosingContainer(null)}>Отмена</button>
+              <button disabled={action.busy} onClick={() => setClosingContainer(null)}>Вернуться к составу</button>
             </div>
+        </dialog>
+      )}
+      {editingContainer && (
+        <dialog ref={dialog} className="close-dialog" aria-labelledby="container-details-title" onCancel={event => {
+          if (action.busy) event.preventDefault()
+          else setEditingContainer(null)
+        }}>
+          <h2 id="container-details-title">Реквизиты ёмкости</h2>
+          <p>{editingContainer.barcode || editingContainer.id} · {editingContainer.directionId}</p>
+          <p>Виды вложений · {contentsLabel(editingContainer)}</p>
+          <p className="container-constraint">Вид вложения берётся из карточки отправления. Чтобы исправить его, исключите отправление из ёмкости, измените данные и вложите снова.</p>
+          <form className="container-details-form" onSubmit={event => {
+            event.preventDefault()
+            if (!model) return
+            const details: UpdateContainerRequest = {
+              containerTypeId: typeId,
+              containerModelId: model.id,
+              containerNumber: containerNumber.trim() || null,
+              sealNumber: sealNumber.trim() || null,
+            }
+            void action.run(async () => {
+              await mutate('/containers/' + enc(editingContainer.id), { ...post(details), method: 'PATCH' })
+              setEditingContainer(null)
+            })
+          }}>
+            <label>Вид ёмкости
+              <select value={typeId} disabled={!catalog.data || action.busy} onChange={event => {
+                const nextType = event.target.value
+                setTypeId(nextType)
+                setModelId(catalog.data?.models.find(item => item.containerTypeId === nextType)?.id ?? '')
+              }}>
+                {catalog.data?.types.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </label>
+            <label>Модель тары
+              <select value={modelId} disabled={!models.length || action.busy} onChange={event => setModelId(event.target.value)}>
+                {models.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </label>
+            <label>Номер тары <input value={containerNumber} disabled={action.busy} onChange={event => setContainerNumber(event.target.value)} /></label>
+            <label>Номер пломбы <input value={sealNumber} disabled={action.busy} onChange={event => setSealNumber(event.target.value)} /></label>
+            {model && revisedMass !== null && <p role="status">Расчёт массы · {grams(revisedMass)} из {grams(model.maxWeightGrams)}. Тара {grams(model.tareWeightGrams)}.</p>}
+            <ActionFeedback message={action.message || catalog.error || (!catalog.data ? 'Загружаем справочник тары…' : '')} details={action.details} />
+            <div className="close-dialog-actions">
+              <button type="submit" className="primary-action" disabled={!model || action.busy}>Сохранить реквизиты</button>
+              <button type="button" disabled={action.busy} onClick={() => setEditingContainer(null)}>Отмена</button>
+            </div>
+          </form>
         </dialog>
       )}
     </section>
   )
 }
 
-function getAssignmentIssue(container: Container, shipment: Shipment): string | null {
+function getAssignmentIssue(container: Container, shipment: Shipment, assignedBarcode?: string | null): string | null {
   if (shipment.eligibilityStatus !== 'ELIGIBLE') {
-    return `Проверка допуска не пройдена: ${shipment.eligibilityStatus}.`
+    return `Проверка допуска не пройдена. Откройте карточку отправления и проверьте причины.`
   }
   if (container.status !== 'OPEN') return 'Добавлять отправления можно только в открытую ёмкость.'
-  if (shipment.activeContainerId) return `Отправление уже включено в ёмкость ${shipment.activeContainerId}.`
+  if (shipment.activeContainerId) return assignedBarcode ? `Отправление уже в ёмкости ${assignedBarcode}.` : 'Отправление уже вложено в другую ёмкость.'
   if (container.originOffice !== shipment.originOffice) return 'Ёмкость относится к другому ОПС.'
   if (!shipment.containerDirectionId || container.directionId !== shipment.containerDirectionId) {
     return 'Направление ёмкости не совпадает с рассчитанным маршрутом.'
@@ -516,6 +601,8 @@ function readSnapshot(content: string | null) {
 
 function DocumentView({ id }: { id: string }) {
   const navigate = useNavigate()
+  const location = useLocation()
+  const historySearch = location.state?.historySearch
   const [params] = useSearchParams()
   const doc = useLoad<Doc>('/documents/' + enc(id))
   const jobs = useLoad<Job[]>('/documents/' + enc(id) + '/print-attempts')
@@ -538,7 +625,7 @@ function DocumentView({ id }: { id: string }) {
       ? { documentType: 'CONTAINER_LABEL', containerId: currentDocument.containerId }
       : { documentType: 'FORM_23A', batchId: currentDocument.batchId, containerIds: currentDocument.containerIds }
     const next = await request<Document>('/documents/generate', post(body))
-    navigate('/documents?id=' + enc(next.id))
+    navigate('/documents?id=' + enc(next.id), { state: location.state })
   }
   async function record(result: 'SUCCESS' | 'ERROR') {
     await request(
@@ -553,7 +640,9 @@ function DocumentView({ id }: { id: string }) {
   return (
     <section className="postal-preview">
       <div className="postal-controls">
-        <Link to={params.has('number') ? '/documents?number=' + enc(params.get('number')!) : '/documents'}>К журналу</Link>
+        {typeof historySearch === 'string'
+          ? <Link to={{ pathname: '/history', search: historySearch }}>К истории</Link>
+          : <Link to={params.has('number') ? '/documents?number=' + enc(params.get('number')!) : '/documents'}>К журналу документов</Link>}
         <h1>Документ № {d.documentNumber}</h1>
         <p>
           Версия {d.version} · {labelFor(d.status)}
@@ -574,6 +663,7 @@ function DocumentView({ id }: { id: string }) {
           : 'Напечатайте ярлыки ёмкостей и эту накладную, затем подтвердите результат печати.'}</p>}
         {printable && !d.dispatched && d.status !== 'SUPERSEDED' && !pending && (
           <button
+            className={!pending && d.status !== 'PRINTED' ? 'primary-action' : undefined}
             onClick={() => {
               window.print()
               setPending(true)
@@ -582,9 +672,11 @@ function DocumentView({ id }: { id: string }) {
             Печать
           </button>
         )}
+        {label && d.status === 'PRINTED' && !d.dispatched && !pending &&
+          <Link className="primary-action" to="/containers?view=documents">Оформить накладную</Link>}
         {d.dispatched && <p role="status">Партия передана водителю</p>}
         {!label && !d.dispatched && d.status === 'PRINTED' && !pending && (
-          <button disabled={action.busy} onClick={() => action.run(async () => {
+          <button className="primary-action" disabled={action.busy} onClick={() => action.run(async () => {
             await request('/dispatch', post({ documentId: id }))
             doc.reload()
           })}>
@@ -642,6 +734,7 @@ function DocumentView({ id }: { id: string }) {
 }
 
 export function History() {
+  const location = useLocation()
   const [filters, setFilters] = useSearchParams()
   const query = filters.get('q') ?? ''
   const criteria = new URLSearchParams(filters)
@@ -751,16 +844,16 @@ export function History() {
                   <ul>{item.items.map(entry => <li key={entry.id}>{entry.shipment?.barcode ?? entry.childContainer?.barcode ?? entry.id}</li>)}</ul>
                   <h4>Связанные документы</h4>
                   {item.documents.length === 0 && <p>Документы ещё не сформированы.</p>}
-                  <ul>{item.documents.map(doc => <li key={doc.id}><Link to={'/documents?id=' + enc(doc.id)}>
-                    {doc.documentType === 'FORM_23A' ? 'Форма 23а' : 'Ярлык'} № {doc.documentNumber ?? doc.id}
-                  </Link> · {labelFor(doc.status)}</li>)}</ul>
+                  <ul>{item.documents.map(doc => <li key={doc.id}><Link to={'/documents?id=' + enc(doc.id)} state={{ historySearch: location.search }}>
+                    {docTitle(doc)}
+                  </Link></li>)}</ul>
                   <h4>События обработки</h4>
                   {item.events.length === 0 && <p>Событий пока нет.</p>}
                   <ul>{item.events.map(event => <li key={event.id}>{new Date(event.occurredAt).toLocaleString('ru-RU')} · {event.description || labelFor(event.eventType)}</li>)}</ul>
                 </details>
               )} />
             <SearchResultGroup title="Документы" items={entityResult.documents.items} total={entityResult.documents.total}
-              renderItem={(item) => <Link to={'/documents?id=' + enc(String(item.id))}><strong>{String(item.documentNumber ?? item.id)}</strong></Link>} />
+              renderItem={(item) => <Link to={'/documents?id=' + enc(item.id)} state={{ historySearch: location.search }}>{docTitle(item)}</Link>} />
           </div>
         )}
       </section>
@@ -789,7 +882,7 @@ export function History() {
           <li key={event.id}>
             {new Date(event.occurredAt).toLocaleString('ru-RU')} · {event.description || labelFor(event.eventType)} ·{' '}
             {event.objectType === 'DOCUMENT' ? (
-              <Link to={'/documents?id=' + enc(event.objectId)}>
+              <Link to={'/documents?id=' + enc(event.objectId)} state={{ historySearch: location.search }}>
                 {event.objectId}
               </Link>
             ) : (

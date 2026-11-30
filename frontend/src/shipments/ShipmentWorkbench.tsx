@@ -1,6 +1,6 @@
 import BarcodePhoto from './BarcodePhoto'
-import { Link } from 'react-router-dom'
-import { useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiRequestError, shipmentApi } from './api'
 import type { EligibilityResult, ProcessingType, Shipment, ShipmentOperation, UpdateShipmentInput } from './types'
@@ -43,6 +43,14 @@ const statusLabels: Record<string, string> = {
   NEEDS_REVIEW: 'Требует проверки',
   DISPATCHED: 'Передано',
 }
+
+const attributeLabels: Record<string, string> = {
+  STANDARD: 'Стандартное', ORDINARY: 'Обыкновенное', FIRST: 'Первый класс',
+  PO: 'Почтовые отправления', PK: 'Письменная корреспонденция',
+  GROUND: 'Наземная пересылка', AIR: 'Авиа', DEMO: 'Демонстрационная база',
+  WORKBOOK_DEMO: 'Тестовая база отправлений',
+}
+const attributeLabel = (value: string) => attributeLabels[value] ?? value
 
 const routeFields: (keyof ShipmentDraft)[] = [
   'processingType', 'mailType', 'classification', 'category', 'rank',
@@ -99,7 +107,8 @@ function AppSteps({ hasShipment }: { hasShipment: boolean }) {
 }
 
 export default function ShipmentWorkbench() {
-  const [barcode, setBarcode] = useState('')
+  const [params] = useSearchParams()
+  const [barcode, setBarcode] = useState(() => params.get('barcode') ?? '')
   const [shipment, setShipment] = useState<Shipment | null>(null)
   const [operations, setOperations] = useState<ShipmentOperation[]>([])
   const [eligibility, setEligibility] = useState<EligibilityResult | null>(null)
@@ -112,6 +121,11 @@ export default function ShipmentWorkbench() {
   const [saveError, setSaveError] = useState<{ message: string; code?: string } | null>(null)
   const [saveSuccess, setSaveSuccess] = useState('')
   const barcodeInput = useRef<HTMLInputElement>(null)
+  const editForm = useRef<HTMLFormElement>(null)
+  useEffect(() => {
+    if (editOpen) editForm.current?.querySelector<HTMLElement>('select, input')?.focus()
+  }, [editOpen])
+
 
   async function loadRelatedData(found: Shipment, runCheck = true) {
     setOperationsError('')
@@ -169,7 +183,7 @@ export default function ShipmentWorkbench() {
     setDraft(null)
 
     if (!value) {
-      setSearchError({ message: 'Введите ШИ или отсканируйте штрихкод.' })
+      setSearchError({ message: 'Введите номер с этикетки или отсканируйте штрихкод.' })
       barcodeInput.current?.focus()
       return
     }
@@ -178,7 +192,7 @@ export default function ShipmentWorkbench() {
     try {
       const found = await shipmentApi.getByBarcode(value)
       setShipment(found)
-      await loadRelatedData(found)
+      await loadRelatedData(found, found.status !== 'DISPATCHED' && !found.activeContainerId)
     } catch (error) {
       const details = errorText(error)
       setSearchError(details)
@@ -243,7 +257,7 @@ export default function ShipmentWorkbench() {
       setEditOpen(false)
       setDraft(null)
       setSaveError(null)
-      setSaveSuccess('Изменения сохранены. Backend повторно проверил допуск и пересчитал маршрут.')
+      setSaveSuccess('Изменения сохранены. Допуск и маршрут проверены повторно.')
 
       const [checkResult, shipmentResult, operationsResult] = await Promise.allSettled([
         shipmentApi.checkEligibility(updated.id),
@@ -275,16 +289,17 @@ export default function ShipmentWorkbench() {
     return original !== draft[field]
   }))
   const latestOperation = operations.at(-1)
-  const alreadyAssigned = Boolean(shipment?.activeContainerId)
   const dispatched = shipment?.status === 'DISPATCHED'
+  const alreadyAssigned = !dispatched && Boolean(shipment?.activeContainerId)
   const cannotEdit = alreadyAssigned || dispatched
+  const canCorrect = eligibility?.issues.some(issue => issue.code !== 'RETURN_GROUND_UNCONFIRMED')
 
   return (
     <>
       <div className="page-heading">
         <div>
           <h1>Подготовка исходящей почты</h1>
-          <p>Найдите отправление, проверьте данные и устраните замечания до комплектации</p>
+          <p>Сканируйте этикетку или введите номер отправления вручную.</p>
         </div>
       </div>
 
@@ -294,7 +309,7 @@ export default function ShipmentWorkbench() {
         <div className="workbench-heading">
           <div>
             <h2>Найти отправление</h2>
-            <p className="section-description">Сканер передаёт ШИ в это поле и запускает поиск клавишей Enter</p>
+            <p className="section-description">Для поиска введите штрихкод и нажмите Enter.</p>
           </div>
           <span className="scan-hint"><kbd>Enter</kbd> для поиска</span>
         </div>
@@ -326,9 +341,10 @@ export default function ShipmentWorkbench() {
             <div>
               <strong>{searchError.code === 'SHIPMENT_NOT_FOUND' ? 'Отправление не найдено' : 'Не удалось найти отправление'}</strong>
               <p>{searchError.message}</p>
-              {searchError.code !== 'SHIPMENT_NOT_FOUND' && <p>Сверьте номер с этикеткой и повторите поиск. Если сервис недоступен, попробуйте позже.</p>}
+              {searchError.code === 'INVALID_BARCODE' && <p>Введите номер с этикетки целиком и повторите поиск.</p>}
+              {!searchError.code && barcode.trim() && <p>Повторите поиск. Если ошибка сохранится, проверьте соединение.</p>}
               {searchError.code && <small>Код ответа: {searchError.code}</small>}
-              {searchError.code === 'SHIPMENT_NOT_FOUND' && <p className="alert-hint">Проверьте ШИ и повторите поиск. Неизвестная запись не будет добавлена автоматически.</p>}
+              {searchError.code === 'SHIPMENT_NOT_FOUND' && <p className="alert-hint">Сверьте номер с этикеткой. Если он верный, проверьте, зарегистрировано ли отправление.</p>}
             </div>
           </div>
         )}
@@ -355,14 +371,14 @@ export default function ShipmentWorkbench() {
             </div>
 
             <div className="shipment-grid shipment-grid-main">
-              <InfoField label="ШИ" value={shipment.barcode} mono />
+              <InfoField label="Источник" value={attributeLabel(shipment.sourceSystem)} />
               <InfoField label="Тип обработки" value={processingLabels[shipment.processingType]} />
-              <InfoField label="Вид / группа" value={`${shipment.mailType} · ${shipment.mailGroup ?? '—'}`} />
+              <InfoField label="Вид / группа" value={`${shipment.mailType} · ${shipment.mailGroup ? attributeLabel(shipment.mailGroup) : '—'}`} />
               <InfoField label="Масса" value={`${shipment.weightGrams.toLocaleString('ru-RU')} г`} />
               <InfoField label="Индекс назначения" value={shipment.destinationIndex ?? '—'} />
               <InfoField label="Страна назначения" value={shipment.destinationCountryCode ?? '—'} />
-              <InfoField label="Классификация" value={shipment.classification || '—'} />
-              <InfoField label="Категория / разряд" value={`${shipment.category || '—'} · ${shipment.rank ?? 'без разряда'}`} />
+              <InfoField label="Классификация" value={attributeLabel(shipment.classification) || '—'} />
+              <InfoField label="Категория / разряд" value={`${attributeLabel(shipment.category) || '—'} · ${shipment.rank ? attributeLabel(shipment.rank) : 'без разряда'}`} />
             </div>
 
             <div className="route-summary" aria-label="Направления">
@@ -377,9 +393,9 @@ export default function ShipmentWorkbench() {
                   <span className="eyebrow">РЕЗУЛЬТАТ ПРОВЕРКИ</span>
                   <h4>{eligibilityLabels[eligibility?.status ?? shipment.eligibilityStatus]}</h4>
                 </div>
-                <button className="button-secondary button-compact" type="button" onClick={recheckShipment} disabled={busy !== null}>
+                {!cannotEdit && <button className="button-secondary button-compact" type="button" onClick={recheckShipment} disabled={busy !== null}>
                   {busy === 'check' ? 'Проверяем…' : 'Проверить снова'}
-                </button>
+                </button>}
               </div>
               {eligibilityError ? (
                 <div className="inline-message inline-error" role="alert">Проверка не обновлена: {eligibilityError}</div>
@@ -393,12 +409,19 @@ export default function ShipmentWorkbench() {
                     </li>
                   ))}
                 </ul>
+              ) : dispatched ? (
+                <p className="eligibility-note">Передача водителю завершена.</p>
+              ) : alreadyAssigned ? (
+                <p className="eligibility-note">Отправление уже вложено. Проверьте состав в разделе «Ёмкости».</p>
               ) : eligibility ? (
-                <p className="eligibility-note">Проверка пройдена. Теперь можно подобрать ёмкость.</p>
+                <p className="eligibility-note">{shipment.containerDirectionId
+                  ? 'Проверка пройдена. Теперь можно подобрать ёмкость.'
+                  : 'Допуск подтверждён. Уточните направление перед подбором ёмкости.'}</p>
               ) : (
                 <p className="eligibility-note">Показывается сохранённый статус. Запустите проверку, чтобы получить актуальные причины и рекомендации.</p>
               )}
-              {shipment && eligibility?.eligible && !shipment.activeContainerId && <Link className="primary-action" to={'/containers?shipment='+encodeURIComponent(shipment.id)+'&barcode='+encodeURIComponent(shipment.barcode)}>Перейти к комплектации</Link>}
+              {shipment && eligibility?.eligible && !shipment.activeContainerId && <Link className="primary-action" to={'/containers?shipment='+encodeURIComponent(shipment.id)+'&barcode='+encodeURIComponent(shipment.barcode)}>{shipment.containerDirectionId ? 'Перейти к комплектации' : 'Проверить направление'}</Link>}
+              {canCorrect && !cannotEdit && !editOpen && <button className="primary-action" type="button" onClick={beginEdit}>Исправить реквизиты</button>}
               {eligibility && <small className="checked-at">Проверено: {formatDate(eligibility.checkedAt)}</small>}
             </section>
 
@@ -416,7 +439,7 @@ export default function ShipmentWorkbench() {
                   <time dateTime={latestOperation.operationDate}>{formatDate(latestOperation.operationDate)}</time>
                 </div>
               ) : (
-                <div className="inline-message inline-warning">В API нет зарегистрированной операции по этому отправлению. Это замечание может влиять на допуск.</div>
+                <div className="inline-message inline-warning">В истории пока нет операций.</div>
               )}
               {operations.length > 1 && (
                 <details className="operation-history">
@@ -435,7 +458,7 @@ export default function ShipmentWorkbench() {
 
             <section className="edit-panel">
               <div className="edit-heading">
-                <div><span className="eyebrow">A3 · ПРОВЕРКА И КОРРЕКТИРОВКА</span><h4>Данные отправления</h4></div>
+                <div><span className="eyebrow">РЕКВИЗИТЫ</span><h4>Данные отправления</h4></div>
                 {!editOpen && (
                   <button className="button-secondary" type="button" onClick={beginEdit} disabled={cannotEdit} title={alreadyAssigned ? 'Сначала исключите отправление из открытой ёмкости' : dispatched ? 'Переданное отправление нельзя менять' : undefined}>
                     Изменить данные
@@ -443,7 +466,7 @@ export default function ShipmentWorkbench() {
                 )}
               </div>
 
-              {alreadyAssigned && <div className="inline-message inline-warning">Отправление назначено в ёмкость <strong>{shipment.activeContainerId}</strong>. Сначала исключите его через раздел «Ёмкости», затем редактируйте. Сервер также отклонит PATCH с кодом SHIPMENT_ASSIGNED.</div>}
+              {alreadyAssigned && <div className="inline-message inline-warning">Отправление назначено в ёмкость <strong>{shipment.activeContainerId}</strong>. Сначала исключите его через раздел «Ёмкости», затем редактируйте.</div>}
               {dispatched && <div className="inline-message inline-warning">Партия уже передана. Корректировка заблокирована.</div>}
 
               {saveSuccess && <div className="inline-message inline-success" role="status">{saveSuccess}</div>}
@@ -455,7 +478,7 @@ export default function ShipmentWorkbench() {
               )}
 
               {editOpen && draft && (
-                <form className="edit-form" onSubmit={saveShipment}>
+                <form ref={editForm} className="edit-form" onSubmit={saveShipment}>
                   <div className="readonly-grid">
                     <InfoField label="Внутренний ID · только чтение" value={shipment.id} mono />
                     <InfoField label="ОПС обработки · только чтение" value={shipment.originOffice} />
@@ -488,14 +511,6 @@ export default function ShipmentWorkbench() {
         )}
       </section>
 
-      <section className="containers-summary">
-        <div><h2>Дальше по сценарию</h2><p>После успешной проверки выберите ёмкость или запустите автоподбор.</p></div>
-
-        <div className="next-step-state">
-          <span className={`state-dot ${eligibility?.eligible ? 'state-ready' : ''}`} />
-          <span>{eligibility?.eligible ? 'Допуск подтверждён' : 'Ожидает допуска'}</span>
-        </div>
-      </section>
     </>
   )
 }

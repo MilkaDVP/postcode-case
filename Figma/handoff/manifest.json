@@ -2,12 +2,38 @@
   "task": "C1",
   "title": "Макеты ключевых экранов исходящей почты",
   "files": [
-    {"path":"01-operator-workstation.svg","type":"figma-importable-svg","frame":"Operator workstation, 1920x1200","status":"delivered"},
-    {"path":"02-workflow-states.svg","type":"figma-importable-svg","frame":"Eligibility, routing, containers, documents, history and UI states","status":"delivered"},
-    {"path":"handoff/ui-spec.md","type":"design-spec","status":"delivered"},
-    {"path":"handoff/interaction-map.md","type":"flows-and-frame-checklist","status":"delivered"},
-    {"path":"handoff/README.md","type":"scope-and-data-notes","status":"delivered"},
-    {"path":"source/make_svg.py","type":"source","status":"delivered"}
+    {
+      "path": "01-operator-workstation.svg",
+      "type": "figma-importable-svg",
+      "frame": "Barcode search and admission",
+      "status": "delivered"
+    },
+    {
+      "path": "02-workflow-states.svg",
+      "type": "figma-importable-svg",
+      "frame": "Search error, packing, container requisites, close failure, print/dispatch and history",
+      "status": "delivered"
+    },
+    {
+      "path": "handoff/ui-spec.md",
+      "type": "design-spec",
+      "status": "delivered"
+    },
+    {
+      "path": "handoff/interaction-map.md",
+      "type": "flows-and-frame-checklist",
+      "status": "delivered"
+    },
+    {
+      "path": "handoff/README.md",
+      "type": "scope-and-data-notes",
+      "status": "delivered"
+    },
+    {
+      "path": "source/make_svg.py",
+      "type": "source",
+      "status": "delivered"
+    }
   ],
   "backend_alignment": {
     "seed_shipment": "80001234567890",
@@ -18,7 +44,7 @@
     "contentsWeightGrams": 85,
     "tareWeightGrams": 300,
     "maxWeightGrams": 10000,
-    "caveat": "Backend implements lookup, eligibility, routing, container assignment/close, document generation, print attempts and local dispatch API. No dedicated dispatch screen or external integration is implemented; classification and regulatory document coverage are partial."
+    "caveat": "Dispatch is recorded locally after successful printing. 80001234567893 exercises the happy path."
   },
   "coverage": {
     "operator_scan": "01-operator-workstation.svg",

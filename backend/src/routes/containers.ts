@@ -1,8 +1,10 @@
 import { Router } from "express";
 import { z } from "zod";
-import { addShipmentToContainer, autoAssignShipment, closeContainer, createContainer, removeContainerItem } from "../modules/containers/manageContainers.js";
+import { addShipmentToContainer, autoAssignShipment, closeContainer, createContainer, removeContainerItem, updateContainer } from "../modules/containers/manageContainers.js";
 import { repository } from "../repositories/repository.js";
 import { AppError } from "../shared/errors/AppError.js";
+import type { ContainerCatalog } from "@postcode/contracts";
+import { refreshDocuments } from "../modules/documents/manageDocuments.js";
 import { getContainerDetails } from "../modules/containers/queryContainers.js";
 
 export const containersRouter = Router();
@@ -18,6 +20,12 @@ const assignmentSchema = z.object({
   shipmentId: z.string().trim().min(1),
   operatorId: z.string().trim().min(1).optional(),
 }).strict();
+const updateSchema = z.object({
+  containerTypeId: z.string().trim().min(1).optional(),
+  containerModelId: z.string().trim().min(1).optional(),
+  containerNumber: z.string().trim().min(1).nullable().optional(),
+  sealNumber: z.string().trim().min(1).nullable().optional(),
+}).strict().refine((input) => Object.keys(input).length > 0, "Укажите хотя бы один реквизит");
 const closeSchema = z.object({
   containerNumber: z.string().trim().min(1).optional(),
   sealNumber: z.string().trim().min(1).optional(),
@@ -57,6 +65,24 @@ containersRouter.post("/auto-assign", (req, res) => {
       container: getContainerDetails(data, assignment.container.id),
     },
   });
+});
+
+containersRouter.get("/catalog", (_req, res) => {
+  const { containerTypes: types, containerModels: models } = repository.read();
+  const data: ContainerCatalog = { types, models };
+  res.json({ success: true, data });
+});
+
+containersRouter.patch("/:id", (req, res) => {
+  const parsed = updateSchema.safeParse(req.body);
+  if (!parsed.success) {
+    throw new AppError("VALIDATION_ERROR", "Проверьте реквизиты ёмкости", 422, parsed.error.issues);
+  }
+  const data = repository.read();
+  const container = updateContainer(data, req.params.id!, parsed.data);
+  refreshDocuments(data);
+  repository.write(data);
+  res.json({ success: true, data: getContainerDetails(data, container.id) });
 });
 
 containersRouter.get("/:id", (req, res) => {

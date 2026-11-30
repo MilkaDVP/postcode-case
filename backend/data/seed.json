@@ -394,6 +394,40 @@
       "isActive": true,
       "createdAt": "2026-11-27T08:00:00.000Z",
       "updatedAt": "2026-11-27T08:00:00.000Z"
+    },
+    {
+      "id": "route-demo-114000-return",
+      "originOffice": "114000",
+      "classification": "Внутренняя",
+      "mailType": "Письмо",
+      "category": "С объявленной ценностью",
+      "rank": "Без разряда",
+      "dispatchMethod": "Наземный",
+      "destinationCountryCode": "643",
+      "destinationIndexFrom": "140000",
+      "destinationIndexTo": "140000",
+      "containerDirectionId": "DEMO-114000-OUT",
+      "invoiceDirectionId": "DEMO-114000-INVOICE",
+      "isActive": true,
+      "createdAt": "2026-11-27T08:00:00.000Z",
+      "updatedAt": "2026-11-27T08:00:00.000Z"
+    },
+    {
+      "id": "route-demo-114000-storage",
+      "originOffice": "114000",
+      "classification": "Внутренняя",
+      "mailType": "Письмо",
+      "category": "Заказное",
+      "rank": "Без разряда",
+      "dispatchMethod": "Наземный",
+      "destinationCountryCode": "643",
+      "destinationIndexFrom": "140000",
+      "destinationIndexTo": "140000",
+      "containerDirectionId": "DEMO-114000-OUT",
+      "invoiceDirectionId": "DEMO-114000-INVOICE",
+      "isActive": true,
+      "createdAt": "2026-11-27T08:00:00.000Z",
+      "updatedAt": "2026-11-27T08:00:00.000Z"
     }
   ],
   "containers": [
@@ -419,8 +453,26 @@
     {
       "id": "DEMO-BAG",
       "name": "Демонстрационная тара",
-      "compatibleMailGroups": ["PK", "PO"],
-      "compatibleMailTypes": ["Письмо", "Посылка"],
+      "compatibleMailGroups": [
+        "PK",
+        "PO"
+      ],
+      "compatibleMailTypes": [
+        "Письмо",
+        "Посылка"
+      ],
+      "createdAt": "2026-11-27T08:00:00.000Z",
+      "updatedAt": "2026-11-27T08:00:00.000Z"
+    },
+    {
+      "id": "DEMO-BOX",
+      "name": "Демонстрационный ящик",
+      "compatibleMailGroups": [
+        "PO"
+      ],
+      "compatibleMailTypes": [
+        "Посылка"
+      ],
       "createdAt": "2026-11-27T08:00:00.000Z",
       "updatedAt": "2026-11-27T08:00:00.000Z"
     }
@@ -432,6 +484,24 @@
       "name": "Демонстрационная малая модель",
       "tareWeightGrams": 300,
       "maxWeightGrams": 10000,
+      "createdAt": "2026-11-27T08:00:00.000Z",
+      "updatedAt": "2026-11-27T08:00:00.000Z"
+    },
+    {
+      "id": "DEMO-BAG-LARGE",
+      "containerTypeId": "DEMO-BAG",
+      "name": "Демонстрационная большая модель",
+      "tareWeightGrams": 500,
+      "maxWeightGrams": 15000,
+      "createdAt": "2026-11-27T08:00:00.000Z",
+      "updatedAt": "2026-11-27T08:00:00.000Z"
+    },
+    {
+      "id": "DEMO-BOX-STANDARD",
+      "containerTypeId": "DEMO-BOX",
+      "name": "Демонстрационный жёсткий ящик",
+      "tareWeightGrams": 650,
+      "maxWeightGrams": 12000,
       "createdAt": "2026-11-27T08:00:00.000Z",
       "updatedAt": "2026-11-27T08:00:00.000Z"
     }

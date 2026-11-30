@@ -3,6 +3,7 @@ import type { DatabaseSnapshot } from "../../repositories/database.types.js";
 import { AppError } from "../../shared/errors/AppError.js";
 import { checkShipmentEligibility } from "../../routes/shipments.js";
 import { saveShipmentRouting } from "../routing/resolveRouting.js";
+import type { UpdateContainerRequest } from "@postcode/contracts";
 import type { Container, ContainerItem } from "./container.types.js";
 import type { Shipment } from "../shipments/shipment.types.js";
 import { classifyContainer } from "../documents/containerClassification.js";
@@ -28,7 +29,7 @@ export function assertCompatible(data: DatabaseSnapshot, containerTypeId: string
   if (!groupAllowed || !typeAllowed) {
     throw new AppError(
       "INCOMPATIBLE_SHIPMENT",
-      "Группа или вид отправления несовместимы с типом ёмкости",
+      `Группа или вид отправления ${shipment.barcode} несовместимы с типом ёмкости. Выберите другой вид ёмкости или измените состав.`,
       409,
       {
         containerTypeId,
@@ -177,6 +178,74 @@ export function createContainer(data: DatabaseSnapshot, input: CreateContainerIn
   return createContainerRecord(data, input, now);
 }
 
+export function updateContainer(
+  data: DatabaseSnapshot,
+  containerId: string,
+  input: UpdateContainerRequest,
+  now = new Date().toISOString(),
+): Container {
+  const container = data.containers.find((item) => item.id === containerId);
+  if (!container) throw new AppError("CONTAINER_NOT_FOUND", "Ёмкость не найдена", 404);
+  if (container.status !== "OPEN" && container.status !== "READY_TO_CLOSE") {
+    throw new AppError("CONTAINER_NOT_OPEN", "Реквизиты можно изменить до закрытия ёмкости", 409);
+  }
+
+  const model = data.containerModels.find((item) => item.id === (input.containerModelId ?? container.containerModelId));
+  const typeId = input.containerTypeId ?? container.containerTypeId;
+  const type = data.containerTypes.find((item) => item.id === typeId);
+  if (!type || !model || model.containerTypeId !== type.id) {
+    throw new AppError("CONTAINER_MODEL_NOT_FOUND", "Выберите модель, которая относится к указанному виду ёмкости", 422);
+  }
+
+  const items = data.containerItems.filter((item) => item.removedAt === null);
+  if (items.some((item) => item.childContainerId === containerId || (item.containerId === containerId && item.childContainerId))) {
+    throw new AppError("NESTED_CONTAINER_UNSUPPORTED", "Выньте вложенную тару перед изменением реквизитов", 409);
+  }
+  for (const item of items.filter((item) => item.containerId === containerId)) {
+    const shipment = data.shipments.find((candidate) => candidate.id === item.shipmentId);
+    if (!shipment || shipment.activeContainerId !== containerId) {
+      throw new AppError("INVALID_CONTAINER_ITEM", "Проверьте состав ёмкости", 409);
+    }
+    if (shipment.originOffice !== container.originOffice || shipment.containerDirectionId !== container.directionId) {
+      throw new AppError("CONTAINER_DIRECTION_MISMATCH", `Направление отправления ${shipment.barcode} не совпадает с ёмкостью`, 409);
+    }
+    assertCompatible(data, type.id, shipment);
+  }
+
+  const contentsWeightGrams = contentsWeight(data, containerId);
+  const grossWeightGrams = model.tareWeightGrams + contentsWeightGrams;
+  if (grossWeightGrams > model.maxWeightGrams) {
+    throw new AppError(
+      "CONTAINER_WEIGHT_EXCEEDED",
+      `Масса с выбранной тарой — ${grossWeightGrams} г при пределе ${model.maxWeightGrams} г. Выберите другую модель или измените состав.`,
+      409,
+      { grossWeightGrams, maxWeightGrams: model.maxWeightGrams },
+    );
+  }
+
+  const changes = {
+    containerTypeId: type.id,
+    containerModelId: model.id,
+    tareWeightGrams: model.tareWeightGrams,
+    contentsWeightGrams,
+    grossWeightGrams,
+    containerNumber: input.containerNumber === undefined ? container.containerNumber : input.containerNumber,
+    sealNumber: input.sealNumber === undefined ? container.sealNumber : input.sealNumber,
+  };
+  Object.assign(container, changes, { updatedAt: now });
+  data.auditLogs.push({
+    id: randomUUID(),
+    eventType: "UPDATED",
+    objectType: "CONTAINER",
+    objectId: container.id,
+    occurredAt: now,
+    source: "API",
+    changes: JSON.stringify(changes),
+    description: "Уточнены реквизиты ёмкости",
+  });
+  return container;
+}
+
 export function closeContainer(
   data: DatabaseSnapshot,
   containerId: string,
@@ -203,14 +272,15 @@ export function closeContainer(
   }
 
   const model = data.containerModels.find((item) => item.id === container.containerModelId);
+  const grossWeightGrams = container.tareWeightGrams + contentsWeight(data, container.id);
   if (!model) {
     reasons.push({ code: "CONTAINER_MODEL_NOT_FOUND", message: "Модель ёмкости не найдена" });
-  } else if (container.grossWeightGrams > model.maxWeightGrams) {
+  } else if (grossWeightGrams > model.maxWeightGrams) {
     reasons.push({
       code: "CONTAINER_WEIGHT_EXCEEDED",
       message: "Общая масса ёмкости превышает предельную",
       details: {
-        grossWeightGrams: container.grossWeightGrams,
+        grossWeightGrams,
         maxWeightGrams: model.maxWeightGrams,
       },
     });
