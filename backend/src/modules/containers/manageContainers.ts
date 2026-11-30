@@ -6,6 +6,8 @@ import { saveShipmentRouting } from "../routing/resolveRouting.js";
 import type { UpdateContainerRequest } from "@postcode/contracts";
 import type { Container, ContainerItem } from "./container.types.js";
 import type { Shipment } from "../shipments/shipment.types.js";
+import { classifyContainer } from "../documents/containerClassification.js";
+import { compatibilityFor, containerCompatibility } from "../references/referenceData.js";
 
 export interface CreateContainerInput {
   originOffice: string;
@@ -316,6 +318,27 @@ export function closeContainer(
           throw error;
         }
       }
+    }
+  }
+
+  const containerType = data.containerTypes.find((item) => item.id === container.containerTypeId);
+  if (containerType && containerCompatibility.some((item) => item.containerType === containerType.name)) {
+    const containedShipments = items.flatMap((item) => {
+      if (!item.shipmentId) return [];
+      const shipment = data.shipments.find((candidate) => candidate.id === item.shipmentId);
+      return shipment ? [shipment] : [];
+    });
+    const classification = classifyContainer(containerType.name, containedShipments);
+    if (!classification.category) {
+      reasons.push({
+        code: "CONTAINER_CATEGORY_UNDETERMINED",
+        message: classification.diagnostic ?? "Не удалось определить категорию ёмкости",
+      });
+    } else if (compatibilityFor(classification.category, containerType.name) !== true) {
+      reasons.push({
+        code: "INCOMPATIBLE_CONTAINER_CATEGORY",
+        message: classification.diagnostic ?? `Категория «${classification.category}» несовместима с видом ёмкости «${containerType.name}».`,
+      });
     }
   }
 

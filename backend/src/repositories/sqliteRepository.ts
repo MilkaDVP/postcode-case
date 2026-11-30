@@ -3,6 +3,12 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { DatabaseSnapshot } from "./database.types.js";
 import type { AuditLog } from "../modules/audit/audit.types.js";
+import {
+  attachmentTypes,
+  containerCategories,
+  containerCompatibility,
+  mailRanks,
+} from "../modules/references/referenceData.js";
 
 type Row = Record<string, string | number | null>;
 
@@ -52,6 +58,47 @@ export class SqliteRepository {
     if (!containerTypeColumns.some((column) => column.name === "compatibleMailTypes")) {
       this.database.exec("ALTER TABLE containerTypes ADD COLUMN compatibleMailTypes TEXT NOT NULL DEFAULT '[]'");
     }
+    const shipmentColumns = this.database.prepare("PRAGMA table_info(shipments)").all() as { name: string }[];
+    if (!shipmentColumns.some((column) => column.name === "actualGrossWeightGrams")) {
+      this.database.exec("ALTER TABLE shipments ADD COLUMN actualGrossWeightGrams INTEGER CHECK (actualGrossWeightGrams >= 0)");
+    }
+    if (!shipmentColumns.some((column) => column.name === "submitterGrossWeightGrams")) {
+      this.database.exec("ALTER TABLE shipments ADD COLUMN submitterGrossWeightGrams INTEGER CHECK (submitterGrossWeightGrams >= 0)");
+    }
+    this.initializeClassificationReferences();
+  }
+
+  private initializeClassificationReferences(): void {
+    const existing = this.database.prepare("SELECT COUNT(*) AS count FROM mail_ranks").get() as { count: number };
+    if (existing.count > 0) return;
+
+    this.database.exec("BEGIN IMMEDIATE");
+    try {
+      const addRank = this.database.prepare("INSERT INTO mail_ranks (code, name, allowedMailTypes) VALUES (?, ?, ?)");
+      for (const rank of mailRanks) addRank.run(rank.code, rank.name, rank.allowedMailTypes);
+
+      const addCategory = this.database.prepare(`INSERT INTO container_categories
+        (code, name, attachmentGroup, rule, priority) VALUES (?, ?, ?, ?, ?)`);
+      for (const category of containerCategories) {
+        addCategory.run(category.code, category.name, category.attachmentGroup, category.rule, category.priority);
+      }
+
+      const addAttachmentType = this.database.prepare(`INSERT INTO container_attachment_types
+        (code, name, sourceGroup, rule, priority) VALUES (?, ?, ?, ?, ?)`);
+      for (const attachmentType of attachmentTypes) {
+        addAttachmentType.run(attachmentType.code, attachmentType.name, attachmentType.sourceGroup, attachmentType.rule, attachmentType.priority);
+      }
+
+      const addCompatibility = this.database.prepare(`INSERT INTO container_compatibility
+        (categoryCode, containerType, allowed, sourceOrder) VALUES (?, ?, ?, ?)`);
+      for (const item of containerCompatibility) {
+        addCompatibility.run(item.categoryCode, item.containerType, Number(item.allowed), item.sourceOrder);
+      }
+      this.database.exec("COMMIT");
+    } catch (error) {
+      this.database.exec("ROLLBACK");
+      throw error;
+    }
   }
 
   private rows<T>(table: string): T[] {
@@ -63,6 +110,28 @@ export class SqliteRepository {
       FROM auditLogs
       WHERE instr(objectId, ?) OR instr(COALESCE(description, ''), ?) OR instr(occurredAt, ?)
       ORDER BY occurredAt DESC, id DESC LIMIT 200`).all(query, query, query);
+  }
+
+  getReferenceData() {
+    const ranks = this.database.prepare(`SELECT code, name, allowedMailTypes
+      FROM mail_ranks ORDER BY CAST(code AS INTEGER)`).all();
+    const categories = this.database.prepare(`SELECT code, name, attachmentGroup, rule, priority
+      FROM container_categories ORDER BY priority`).all();
+    const attachmentTypes = this.database.prepare(`SELECT code, name, sourceGroup, rule, priority
+      FROM container_attachment_types ORDER BY priority`).all();
+    const compatibility = this.database.prepare(`SELECT cc.categoryCode, c.name AS categoryName,
+      cc.containerType, cc.allowed, cc.sourceOrder
+      FROM container_compatibility cc JOIN container_categories c ON c.code = cc.categoryCode
+      ORDER BY cc.sourceOrder, cc.containerType`).all().map((row) => ({
+      ...row,
+      allowed: row.allowed === 1,
+    }));
+    return {
+      mailRanks: ranks,
+      containerCategories: categories,
+      attachmentTypes,
+      containerCompatibility: compatibility,
+    };
   }
 
   appendAuditLog(log: AuditLog): void {
@@ -133,8 +202,8 @@ export class SqliteRepository {
         "id, barcode, originOffice, directionId, containerTypeId, containerModelId, status, tareWeightGrams, contentsWeightGrams, grossWeightGrams, containerNumber, sealNumber, createdAt, closedAt, updatedAt",
         snapshot.containers.map((item) => [item.id, item.barcode, item.originOffice, item.directionId, item.containerTypeId, item.containerModelId, "OPEN", item.tareWeightGrams, item.contentsWeightGrams, item.grossWeightGrams, item.containerNumber, item.sealNumber, item.createdAt, item.closedAt, item.updatedAt]));
       this.insertMany("shipments",
-        "id, barcode, originOffice, sourceSystem, processingType, mailType, mailGroup, classification, category, rank, dispatchMethod, weightGrams, destinationIndex, destinationCountryCode, returnReason, storageExpiryDate, eligibilityStatus, status, containerDirectionId, invoiceDirectionId, activeContainerId, createdAt, updatedAt",
-        snapshot.shipments.map((item) => [item.id, item.barcode, item.originOffice, item.sourceSystem, item.processingType, item.mailType, item.mailGroup, item.classification, item.category, item.rank, item.dispatchMethod, item.weightGrams, item.destinationIndex, item.destinationCountryCode, item.returnReason, item.storageExpiryDate, item.eligibilityStatus, item.status, item.containerDirectionId, item.invoiceDirectionId, item.activeContainerId, item.createdAt, item.updatedAt]));
+        "id, barcode, originOffice, sourceSystem, processingType, mailType, mailGroup, classification, category, rank, dispatchMethod, weightGrams, actualGrossWeightGrams, submitterGrossWeightGrams, destinationIndex, destinationCountryCode, returnReason, storageExpiryDate, eligibilityStatus, status, containerDirectionId, invoiceDirectionId, activeContainerId, createdAt, updatedAt",
+        snapshot.shipments.map((item) => [item.id, item.barcode, item.originOffice, item.sourceSystem, item.processingType, item.mailType, item.mailGroup, item.classification, item.category, item.rank, item.dispatchMethod, item.weightGrams, item.actualGrossWeightGrams ?? null, item.submitterGrossWeightGrams ?? null, item.destinationIndex, item.destinationCountryCode, item.returnReason, item.storageExpiryDate, item.eligibilityStatus, item.status, item.containerDirectionId, item.invoiceDirectionId, item.activeContainerId, item.createdAt, item.updatedAt]));
       this.insertMany("shipmentOperations",
         "id, shipmentId, operationCode, operationName, operationDate, reason, source, createdAt",
         snapshot.operations.map((item) => [item.id, item.shipmentId, item.operationCode, item.operationName, item.operationDate, item.reason, item.source, item.createdAt]));

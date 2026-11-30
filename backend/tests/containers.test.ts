@@ -94,6 +94,7 @@ test("close fixes container state and blocks empty or ineligible containers", ()
   const shipment = data.shipments.find((item) => item.id === "shipment-001")!;
   shipment.eligibilityStatus = "ELIGIBLE";
   shipment.processingType = "FORWARDING";
+  data.operations.find((item) => item.shipmentId === shipment.id)!.operationCode = "FORWARDING";
   const closed = closeContainer(data, "container-001", {
     containerNumber: "000017",
     sealNumber: "001943",
@@ -130,4 +131,28 @@ test("container details reject incompatible direction, overweight and dispatched
   container.status = "DISPATCHED";
   expectAppError(() => updateContainer(data, container.id, { sealNumber: "999" }), "CONTAINER_NOT_OPEN");
   assert.equal(container.sealNumber, original.sealNumber);
+});
+
+test("close blocks a categorized container that violates the customer's compatibility matrix", () => {
+  const data = structuredClone(seed);
+  const container = data.containers[0]!;
+  const type = data.containerTypes.find((item) => item.id === container.containerTypeId)!;
+  type.name = "Мешок М";
+  container.status = "OPEN";
+  container.closedAt = null;
+  const shipment = data.shipments.find((item) => item.id === "shipment-001")!;
+  shipment.mailType = "Мелкий пакет";
+  shipment.category = "Заказное";
+  shipment.rank = null;
+  shipment.processingType = "ACCEPTANCE";
+  shipment.storageExpiryDate = "2026-01-01T00:00:00.000Z";
+  shipment.activeContainerId = container.id;
+  data.operations.find((item) => item.shipmentId === shipment.id)!.operationCode = "ACCEPTED";
+
+  assert.throws(
+    () => closeContainer(data, container.id),
+    (error: unknown) => error instanceof AppError
+      && error.code === "CONTAINER_CLOSE_BLOCKED"
+      && JSON.stringify(error.details).includes("INCOMPATIBLE_CONTAINER_CATEGORY"),
+  );
 });

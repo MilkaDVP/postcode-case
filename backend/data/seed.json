@@ -263,6 +263,26 @@
       "createdAt": "2026-11-27T07:31:00.000Z"
     },
     {
+      "id": "operation-003",
+      "shipmentId": "shipment-003",
+      "operationCode": "FORWARDING",
+      "operationName": "Досылка почты",
+      "operationDate": "2026-11-27T08:09:00.000Z",
+      "reason": "Демонстрационный досыл",
+      "source": "DEMO",
+      "createdAt": "2026-11-27T08:09:00.000Z"
+    },
+    {
+      "id": "operation-004",
+      "shipmentId": "shipment-004",
+      "operationCode": "FORWARDING",
+      "operationName": "Досылка почты",
+      "operationDate": "2026-11-27T08:11:00.000Z",
+      "reason": "Демонстрационный досыл",
+      "source": "DEMO",
+      "createdAt": "2026-11-27T08:11:00.000Z"
+    },
+    {
       "id": "op-c2-2",
       "shipmentId": "c2-row-2",
       "operationCode": "RETURN",

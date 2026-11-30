@@ -35,8 +35,61 @@ test("invoice includes selected container and correct totals",()=>{
   const body=JSON.parse(doc.content!);
   assert.equal(body.containers.length,1);assert.equal(body.grossGrams,c.grossWeightGrams);
   assert.equal(data.documentContainers[0]!.containerId,c.id);
+  assert.equal(body.totalContainerCount,1);
+  assert.equal(body.openShipments,null);
+  assert.ok(body.classificationDiagnostics.length > 0);
   c.status="DISPATCHED";c.sealNumber="CHANGED";
   assert.throws(()=>generateDocument(data,{documentType:"FORM_23A",batchId:"batch-1",containerIds:[c.id]}),(e:unknown)=>e instanceof AppError&&e.code==="BATCH_DISPATCHED");
+});
+test("invoice categorizes supported simple, EMS, and first-class containers",()=>{
+  const {data,c}=fixture();
+  const type=data.containerTypes.find(item=>item.id===c.containerTypeId)!;
+  type.name="Контейнер";
+  const shipment=data.shipments.find(item=>item.id==="shipment-001")!;
+  shipment.category="Простое";
+  shipment.mailType="Письмо";
+  shipment.rank=null;
+  let doc=generateDocument(data,{documentType:"FORM_23A",batchId:"class-simple",containerIds:[c.id]});
+  let body=JSON.parse(doc.content!);
+  assert.equal(body.columns.find((item:{code:string})=>item.code==="SIMPLE").count,1);
+  assert.equal(body.classificationDiagnostics.length,0);
+
+  shipment.mailType="Отправление EMS";
+  data.documents=[];data.documentContainers=[];
+  doc=generateDocument(data,{documentType:"FORM_23A",batchId:"class-ems",containerIds:[c.id]});
+  body=JSON.parse(doc.content!);
+  assert.equal(body.columns.find((item:{code:string})=>item.code==="EMS").count,1);
+  assert.equal(body.columns.find((item:{code:string})=>item.code==="RPO_GROUP").count,0);
+
+  shipment.mailType="Письмо 1 класса";
+  data.documents=[];data.documentContainers=[];
+  doc=generateDocument(data,{documentType:"FORM_23A",batchId:"class-first",containerIds:[c.id]});
+  body=JSON.parse(doc.content!);
+  assert.equal(body.columns.find((item:{code:string})=>item.code==="FIRST_CLASS").count,1);
+});
+test("invoice mail-item gross mass prefers actual then submitter and prints zero as empty",()=>{
+  const {data,c}=fixture();
+  const shipment=data.shipments.find(s=>s.id==="shipment-001")!;
+  shipment.actualGrossWeightGrams=1200;
+  shipment.submitterGrossWeightGrams=3400;
+  let doc=generateDocument(data,{documentType:"FORM_23A",batchId:"weight-actual",containerIds:[c.id]});
+  let body=JSON.parse(doc.content!);
+  assert.equal(body.mailItems[0].grossWeightGrams,1200);
+
+  const actual=data.shipments.find(s=>s.id==="shipment-001")!;
+  actual.actualGrossWeightGrams=0;
+  actual.submitterGrossWeightGrams=3400;
+  data.documents=[];data.documentContainers=[];
+  doc=generateDocument(data,{documentType:"FORM_23A",batchId:"weight-submitter",containerIds:[c.id]});
+  body=JSON.parse(doc.content!);
+  assert.equal(body.mailItems[0].grossWeightGrams,3400);
+
+  actual.actualGrossWeightGrams=null;
+  actual.submitterGrossWeightGrams=0;
+  data.documents=[];data.documentContainers=[];
+  doc=generateDocument(data,{documentType:"FORM_23A",batchId:"weight-zero",containerIds:[c.id]});
+  body=JSON.parse(doc.content!);
+  assert.equal(body.mailItems[0].grossWeightGrams,0);
 });
 test("open containers and missing error reasons are rejected",()=>{
   const {data,c}=fixture();c.status="OPEN";
@@ -74,11 +127,15 @@ test("document writes preserve closed SQLite containers with active contents", a
   try {
     const { data, c } = fixture();
     c.status = "OPEN";
+    data.shipments.find((item) => item.id === "shipment-001")!.actualGrossWeightGrams = 1234;
+    data.shipments.find((item) => item.id === "shipment-001")!.submitterGrossWeightGrams = 5678;
     repo.write(data);
     const sql = new DatabaseSync(file);
     try { sql.prepare("UPDATE containers SET status='CLOSED' WHERE id=?").run(c.id); }
     finally { sql.close(); }
     const snapshot = repo.read();
+    assert.equal(snapshot.shipments.find((item) => item.id === "shipment-001")?.actualGrossWeightGrams, 1234);
+    assert.equal(snapshot.shipments.find((item) => item.id === "shipment-001")?.submitterGrossWeightGrams, 5678);
     const document = generateDocument(snapshot, request);
     registerPrint(snapshot, document.id, { result: "SUCCESS" });
     repo.writeDocuments(snapshot);

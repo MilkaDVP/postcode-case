@@ -108,8 +108,24 @@ export function checkShipmentEligibility(shipment: Shipment, data: DatabaseSnaps
   const latestOperation = data.operations
     .filter((operation) => operation.shipmentId === shipment.id)
     .sort((left, right) => right.operationDate.localeCompare(left.operationDate))[0];
-  if ((shipment.processingType === "ACCEPTANCE" || shipment.processingType === "RETURN") && !latestOperation) {
-    addIssue(issues, "MISSING_LAST_OPERATION", "WARNING", "Последняя операция отправления не найдена.", "Получите и проверьте последнюю операцию.");
+  if (!latestOperation) {
+    addIssue(issues, "MISSING_LAST_OPERATION", "WARNING", "История операций отправления не содержит подтверждающего события.", "Получите и проверьте историю операций.");
+  } else {
+    const expectedCodes = {
+      ACCEPTANCE: ["ACCEPTED", "ACCEPTANCE"],
+      RETURN: ["RETURN"],
+      FORWARDING: ["FORWARDING"],
+    }[shipment.processingType];
+    if (!expectedCodes?.includes(latestOperation.operationCode)) {
+      addIssue(issues, "UNKNOWN_LAST_OPERATION", "WARNING", "Последняя операция неизвестна или не подтверждает указанный вид обработки.", "Уточните код операции и вид обработки.");
+    }
+  }
+
+  if (shipment.processingType === "RETURN") {
+    addIssue(issues, "RETURN_GROUND_UNCONFIRMED", "WARNING", "Основание возврата нельзя подтвердить без согласованного справочника разрешённых оснований.", "Согласуйте основание возврата с заказчиком.");
+  }
+  if (shipment.processingType === "FORWARDING" && !shipment.destinationIndex && !shipment.destinationCountryCode) {
+    addIssue(issues, "MISSING_FORWARDING_DESTINATION", "WARNING", "Для досыла не указано актуальное назначение.", "Уточните новый индекс или страну назначения.");
   }
 
   if (shipment.activeContainerId) {

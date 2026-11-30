@@ -70,6 +70,8 @@ CREATE TABLE IF NOT EXISTS shipments (
   rank TEXT,
   dispatchMethod TEXT NOT NULL,
   weightGrams INTEGER NOT NULL CHECK (weightGrams >= 0),
+  actualGrossWeightGrams INTEGER CHECK (actualGrossWeightGrams >= 0),
+  submitterGrossWeightGrams INTEGER CHECK (submitterGrossWeightGrams >= 0),
   destinationIndex TEXT,
   destinationCountryCode TEXT,
   returnReason TEXT,
@@ -211,4 +213,31 @@ CREATE TABLE IF NOT EXISTS referenceModels (
 CREATE TABLE IF NOT EXISTS referenceCompatibility (
   containerType TEXT NOT NULL, mailGroup TEXT NOT NULL, rule TEXT NOT NULL,
   PRIMARY KEY(containerType, mailGroup)
+);
+
+CREATE TABLE IF NOT EXISTS mail_ranks (
+  code TEXT PRIMARY KEY NOT NULL,
+  name TEXT NOT NULL UNIQUE,
+  allowedMailTypes TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS container_categories (
+  code TEXT PRIMARY KEY NOT NULL,
+  name TEXT NOT NULL UNIQUE,
+  attachmentGroup TEXT NOT NULL,
+  rule TEXT NOT NULL,
+  priority INTEGER NOT NULL UNIQUE
+);
+CREATE TABLE IF NOT EXISTS container_attachment_types (
+  code TEXT PRIMARY KEY NOT NULL,
+  name TEXT NOT NULL UNIQUE,
+  sourceGroup TEXT NOT NULL,
+  rule TEXT NOT NULL,
+  priority INTEGER NOT NULL UNIQUE
+);
+CREATE TABLE IF NOT EXISTS container_compatibility (
+  categoryCode TEXT NOT NULL REFERENCES container_categories(code),
+  containerType TEXT NOT NULL,
+  allowed INTEGER NOT NULL CHECK (allowed IN (0, 1)),
+  sourceOrder INTEGER NOT NULL,
+  PRIMARY KEY(categoryCode, containerType)
 );

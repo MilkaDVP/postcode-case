@@ -3,6 +3,12 @@ import { parse } from "csv-parse/sync";
 import type { DatabaseSync } from "node:sqlite";
 import type { DatabaseSnapshot } from "./database.types.js";
 import type { ProcessingType } from "../shared/types/common.types.js";
+import {
+  attachmentTypes,
+  containerCategories,
+  containerCompatibility,
+  mailRanks,
+} from "../modules/references/referenceData.js";
 
 function read(name: string): string {
   return readFileSync(new URL("../../data/reference/" + name, import.meta.url), "utf8");
@@ -42,6 +48,7 @@ export function addWorkbookShipments(seed: DatabaseSnapshot): void {
       mailType: row.mailType!, mailGroup: group === "ПК" ? "PK" : group === "ПО" ? "PO" : group ?? null,
       classification: domestic ? "Внутренняя" : "Международная", category: row.category!,
       rank: "Без разряда", dispatchMethod: row.dispatchMethod!, weightGrams,
+      actualGrossWeightGrams: null, submitterGrossWeightGrams: null,
       destinationIndex: domestic ? "140000" : null, destinationCountryCode: domestic ? "643" : "112",
       storageExpiryDate: processingType === "ACCEPTANCE" ? "2026-11-26T00:00:00.000Z" : null,
       returnReason: processingType === "RETURN" ? "Демонстрационный возврат" : null,
@@ -56,7 +63,10 @@ export function addWorkbookShipments(seed: DatabaseSnapshot): void {
 }
 
 export function replaceReferences(db: DatabaseSync): void {
-  db.exec("DELETE FROM referenceRoutes; DELETE FROM referenceZones; DELETE FROM referenceModels; DELETE FROM referenceCompatibility;");
+  db.exec(`DELETE FROM container_compatibility; DELETE FROM container_attachment_types;
+    DELETE FROM container_categories; DELETE FROM mail_ranks;
+    DELETE FROM referenceRoutes; DELETE FROM referenceZones;
+    DELETE FROM referenceModels; DELETE FROM referenceCompatibility;`);
   const zones: Record<string, string> = JSON.parse(read("zones.json"));
   const addZone = db.prepare("INSERT INTO referenceZones (id, indexRanges) VALUES (?, ?)");
   for (const [key, value] of Object.entries(zones)) addZone.run(key, value);
@@ -69,5 +79,26 @@ export function replaceReferences(db: DatabaseSync): void {
   const addGroup = db.prepare("INSERT INTO referenceCompatibility (containerType, mailGroup, rule) VALUES (?, ?, ?)");
   for (const [type, groups] of Object.entries(catalog.allowedGroups)) {
     for (const [group, rule] of Object.entries(groups)) addGroup.run(type, group, rule);
+  }
+
+  const addRank = db.prepare("INSERT INTO mail_ranks (code, name, allowedMailTypes) VALUES (?, ?, ?)");
+  for (const rank of mailRanks) addRank.run(rank.code, rank.name, rank.allowedMailTypes);
+
+  const addCategory = db.prepare(`INSERT INTO container_categories
+    (code, name, attachmentGroup, rule, priority) VALUES (?, ?, ?, ?, ?)`);
+  for (const category of containerCategories) {
+    addCategory.run(category.code, category.name, category.attachmentGroup, category.rule, category.priority);
+  }
+
+  const addAttachmentType = db.prepare(`INSERT INTO container_attachment_types
+    (code, name, sourceGroup, rule, priority) VALUES (?, ?, ?, ?, ?)`);
+  for (const attachmentType of attachmentTypes) {
+    addAttachmentType.run(attachmentType.code, attachmentType.name, attachmentType.sourceGroup, attachmentType.rule, attachmentType.priority);
+  }
+
+  const addCategoryCompatibility = db.prepare(`INSERT INTO container_compatibility
+    (categoryCode, containerType, allowed, sourceOrder) VALUES (?, ?, ?, ?)`);
+  for (const item of containerCompatibility) {
+    addCategoryCompatibility.run(item.categoryCode, item.containerType, Number(item.allowed), item.sourceOrder);
   }
 }

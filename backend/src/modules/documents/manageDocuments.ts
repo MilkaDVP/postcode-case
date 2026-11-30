@@ -3,6 +3,8 @@ import type { DatabaseSnapshot } from "../../repositories/database.types.js";
 import type { Document, PrintJob } from "./document.types.js";
 import type { RegisterPrintAttemptRequest } from "../printing/print.types.js";
 import { AppError } from "../../shared/errors/AppError.js";
+import { classifyContainer, graphForContainer, invoiceColumns } from "./containerClassification.js";
+import { russianNumberWords } from "./russianNumberWords.js";
 
 export type GenerateRequest =
   | { documentType: "CONTAINER_LABEL"; containerId: string }
@@ -31,19 +33,30 @@ function containerData(data: DatabaseSnapshot, id: string) {
     const s = data.shipments.find(s => s.id === i.shipmentId);
     if (!s) return fail("SHIPMENT_NOT_FOUND", "Вложение не найдено", 404);
     return { id: s.id, barcode: s.barcode, mailType: s.mailType, category: s.category,
-      weightGrams: s.weightGrams, invoiceDirectionId: s.invoiceDirectionId, dispatchMethod: s.dispatchMethod };
+      rank: s.rank, classification: s.classification, destinationIndex: s.destinationIndex,
+      weightGrams: s.weightGrams, actualGrossWeightGrams: s.actualGrossWeightGrams ?? null,
+      submitterGrossWeightGrams: s.submitterGrossWeightGrams ?? null,
+      invoiceDirectionId: s.invoiceDirectionId, dispatchMethod: s.dispatchMethod };
   }).sort((a,b) => a.id.localeCompare(b.id));
   const model = data.containerModels.find(m => m.id === c.containerModelId);
   const type = data.containerTypes.find(t => t.id === c.containerTypeId);
   if (!model || !type || !c.closedAt || !c.barcode || c.grossWeightGrams !== c.tareWeightGrams + shipments.reduce((sum,s)=>sum+s.weightGrams,0))
     return fail("INVALID_CONTAINER_DATA", "Проверьте реквизиты и массу ёмкости", 422);
+  const classification = classifyContainer(type.name, shipments);
   return { id: c.id, barcode: c.barcode, office: c.originOffice, destination: c.directionId,
-    category: [...new Set(shipments.map(s=>s.category))].sort().join(", "),
+    destinationIndex: shipments[0]?.destinationIndex ?? null,
+    category: classification.category ?? "Категория не определена",
+    marking: classification.markings.join(", "),
+    attachmentType: classification.attachmentType,
+    markings: classification.markings,
+    classificationDiagnostic: classification.diagnostic,
+    classification,
     contents: [...new Set(shipments.map(s=>s.mailType))].sort().join(", "),
     model: model.name, type: type.name, containerNumber: c.containerNumber, seal: c.sealNumber,
-    grossGrams: c.grossWeightGrams, formedAt: c.closedAt, shipments };
+    grossGrams: c.grossWeightGrams, netGrams: c.contentsWeightGrams,
+    formedAt: c.closedAt, shipments };
 }
-function payload(data: DatabaseSnapshot, request: GenerateRequest) {
+function payload(data: DatabaseSnapshot, request: GenerateRequest, generatedAt: string) {
   if (request.documentType === "CONTAINER_LABEL") return containerData(data, request.containerId);
   const ids = [...new Set(request.containerIds)].sort();
   if (!ids.length || ids.length !== request.containerIds.length)
@@ -55,12 +68,49 @@ function payload(data: DatabaseSnapshot, request: GenerateRequest) {
   const methods = new Set(shipments.map(s=>s.dispatchMethod));
   if (rows.some(r=>r.office !== first.office) || directions.size !== 1 || directions.has(null) || methods.size !== 1)
     return fail("INCOMPATIBLE_BATCH", "Ёмкости должны иметь общий ОПС, направление накладной и способ пересылки");
-  const counts = new Map<string,number>();
-  for (const r of rows) counts.set(r.type,(counts.get(r.type)??0)+1);
-  return { origin:first.office, destination:shipments[0]!.invoiceDirectionId, dispatch:shipments[0]!.dispatchMethod,
-    containers:rows.map(r=>({...r,description:r.contents})), openShipments:0,
-    marks:[...counts].map(([name,count])=>({name,count})), relatedDocuments:[],
-    shipmentCount:shipments.length, grossGrams:rows.reduce((sum,r)=>sum+r.grossGrams,0) };
+  const classifiedRows = rows.map((row) => ({
+    ...row,
+    graph: graphForContainer(row.classification, row.type),
+    description: row.contents,
+  }));
+  const columns = invoiceColumns.map((column) => {
+    const members = classifiedRows.filter((row) => row.graph === column.code);
+    return {
+      ...column,
+      count: members.length,
+      weightGrams: members.reduce((total, row) =>
+        total + (column.code === "RPO_GROUP" ? row.netGrams : row.grossGrams), 0),
+    };
+  });
+  const diagnostics = classifiedRows
+    .filter((row) => row.classificationDiagnostic)
+    .map((row) => ({ containerId: row.id, barcode: row.barcode, reason: row.classificationDiagnostic }));
+  const rpoGroups = classifiedRows.filter((row) => row.graph === "RPO_GROUP");
+  const totalGrossGrams = rows.reduce((sum,r)=>sum+r.grossGrams,0);
+  return { origin:first.office, destination:shipments[0]!.invoiceDirectionId, dispatch:"",
+    generatedAt,
+    containers:classifiedRows,
+    columns,
+    classificationDiagnostics:diagnostics,
+    openShipments:null,
+    openShipmentCountSupported:false,
+    totalContainerCount:rows.length,
+    totalGrossGrams,
+    totalContainerCountWords:russianNumberWords(rows.length,"feminine"),
+    totalShipmentCountWords:russianNumberWords(shipments.length),
+    rpoGroupCount:rpoGroups.length,
+    rpoGroupNetGrams:rpoGroups.reduce((sum,row)=>sum+row.netGrams,0),
+    mailItems:shipments.map(s=>({
+      barcode:s.barcode,
+      grossWeightGrams:s.actualGrossWeightGrams && s.actualGrossWeightGrams > 0
+        ? s.actualGrossWeightGrams
+        : s.submitterGrossWeightGrams && s.submitterGrossWeightGrams > 0
+          ? s.submitterGrossWeightGrams
+          : 0,
+    })),
+    marks:[], relatedDocuments:[],
+    shipmentCount:shipments.length, shipmentCountWords:russianNumberWords(shipments.length),
+    grossGrams:totalGrossGrams };
 }
 function requestFor(data: DatabaseSnapshot, doc: Document): GenerateRequest {
   return doc.documentType === "CONTAINER_LABEL"
@@ -81,7 +131,7 @@ export function refreshDocuments(data: DatabaseSnapshot, now = new Date().toISOS
     const ids = req.documentType==="CONTAINER_LABEL"?[req.containerId]:req.containerIds;
     if (frozen(data,ids)) continue;
     let current: string | null = null;
-    try { current = JSON.stringify(payload(data,req)); }
+    try { current = JSON.stringify(payload(data,req,doc.generatedAt)); }
     catch(e) {
       if (!(e instanceof AppError)) throw e;
       current = null;
@@ -96,7 +146,7 @@ export function refreshDocuments(data: DatabaseSnapshot, now = new Date().toISOS
 export function generateDocument(data: DatabaseSnapshot, req: GenerateRequest, now = new Date().toISOString()): Document {
   const ids = req.documentType==="CONTAINER_LABEL"?[req.containerId]:req.containerIds;
   refreshDocuments(data, now);
-  const content = JSON.stringify(payload(data,req));
+  const content = JSON.stringify(payload(data,req,now));
   if (frozen(data, ids)) return fail("BATCH_DISPATCHED","Партия уже передана");
   const versions = data.documents.filter(d=>d.documentType===req.documentType &&
     (req.documentType==="CONTAINER_LABEL"?d.containerId===req.containerId:d.batchId===req.batchId));
