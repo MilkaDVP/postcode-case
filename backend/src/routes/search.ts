@@ -66,8 +66,8 @@ function eventMatches(data: DatabaseSnapshot, objectIds: string[]) {
     .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
 }
 
-function limitItems<T>(items: T[], limit: number) {
-  return { items: items.slice(0, limit), total: items.length, truncated: items.length > limit };
+function page<T>(items: T[], total: number) {
+  return { items, total, truncated: total > items.length };
 }
 
 function matchingShipments(data: DatabaseSnapshot, filters: z.infer<typeof searchSchema>) {
@@ -133,7 +133,7 @@ searchRouter.get("/", (req, res) => {
   const containers = matchingContainers(data, filters);
   const documents = matchingDocuments(data, filters);
 
-  const shipmentResults = shipments.map((shipment) => {
+  const shipmentResults = shipments.slice(0, filters.limit).map((shipment) => {
     const containerIds = shipmentContainerIds(data, shipment.id);
     const relatedDocuments = data.documents.filter((document) =>
       documentMatchesShipment(data, document.id, shipment.id));
@@ -147,7 +147,7 @@ searchRouter.get("/", (req, res) => {
       events: eventMatches(data, objectIds),
     };
   });
-  const containerResults = containers.map((container) => {
+  const containerResults = containers.slice(0, filters.limit).map((container) => {
     const details = getContainerDetails(data, container.id);
     const relatedDocuments = getContainerDocuments(data, container.id);
     return {
@@ -159,7 +159,7 @@ searchRouter.get("/", (req, res) => {
         item.shipmentId ? [item.shipmentId] : []) ?? [], ...relatedDocuments.map((document) => document.id)]),
     };
   });
-  const documentResults = documents.map((document) => {
+  const documentResults = documents.slice(0, filters.limit).map((document) => {
     const containerIds = documentContainerIds(data, document.id);
     return {
       ...document,
@@ -171,9 +171,9 @@ searchRouter.get("/", (req, res) => {
   });
   const result = {
     criteria: filters,
-    shipments: limitItems(shipmentResults, filters.limit),
-    containers: limitItems(containerResults, filters.limit),
-    documents: limitItems(documentResults, filters.limit),
+    shipments: page(shipmentResults, shipments.length),
+    containers: page(containerResults, containers.length),
+    documents: page(documentResults, documents.length),
   };
   repository.appendAuditLog({
     id: randomUUID(),
