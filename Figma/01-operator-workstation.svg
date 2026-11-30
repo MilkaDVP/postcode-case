@@ -18,7 +18,7 @@
 <rect x="22" y="164" width="676" height="292" rx="12" fill="#ffffff" stroke="#e3e7e6"/>
 <text x="94" y="200" fill="#173641" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="650">Штрихкод отправления</text>
 <rect x="94" y="209" width="372" height="40" rx="8" fill="#ffffff" stroke="#e3e7e6"/>
-<text x="105" y="235" fill="#52605f" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400">Введите или отсканируйте штрихкод</text>
+<text x="105" y="235" fill="#52605f" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400">Номер с этикетки</text>
 <rect x="483" y="210" width="183" height="38" rx="8" fill="#126963" stroke="#126963"/>
 <text x="495" y="235" fill="#ffffff" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="650">Найти отправление</text>
 <rect x="42" y="209" width="42" height="40" rx="8" fill="#ffffff" stroke="#e3e7e6"/>

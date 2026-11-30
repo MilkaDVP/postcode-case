@@ -62,7 +62,7 @@ def save(path, width, height, frames):
     (ROOT / path).write_text(svg, encoding="utf-8")
 
 
-search = (field(94, 200, "Штрихкод отправления", "Введите или отсканируйте штрихкод", 372)
+search = (field(94, 200, "Штрихкод отправления", "Номер с этикетки", 372)
           + button(483, 210, "Найти отправление", 183)
           + photo_icon(42, 209)
           + rect(42, 269, 17, 17, "#ffffff", 4, GREEN)

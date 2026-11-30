@@ -332,7 +332,7 @@ export default function ShipmentWorkbench() {
             className="scan-input"
             value={barcode}
             onChange={(event) => setBarcode(event.target.value)}
-            placeholder="Введите или отсканируйте штрихкод"
+            placeholder="Номер с этикетки"
             aria-label="Штрихкод отправления"
             autoComplete="off"
             autoFocus
