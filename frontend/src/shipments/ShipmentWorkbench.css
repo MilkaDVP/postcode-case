@@ -19,30 +19,73 @@
   margin-top: 4px;
 }
 
-.scan-hint {
-  color: #758295;
-  font-size: 12px;
-  white-space: nowrap;
+.scan-row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) minmax(164px, auto);
+  gap: 10px;
+  margin-top: 16px;
 }
 
-.scan-hint kbd {
-  padding: 3px 7px;
-  border: 1px solid #dce3ea;
-  border-radius: 5px;
-  background: #f7f9fb;
-  color: #41536a;
+.barcode-label {
+  grid-column: 1 / -1;
+  font-weight: 650;
+}
+
+.scan-input {
+  width: 100%;
+  min-width: 0;
+  height: 52px;
+  border: 1px solid #cbd4de;
+  border-radius: 9px;
+  padding-inline: 12px;
   font: inherit;
-  font-size: 11px;
+  font-size: 16px;
 }
 
-.search-card .scan-row input:disabled {
-  background: #f7f9fb;
-  color: #738093;
+.scan-input:focus { border-color: #126963; }
+
+.scan-photo-trigger {
+  grid-column: 1;
+  grid-row: 2;
+  display: grid;
+  place-items: center;
+  height: 52px;
+  padding: 0;
+  border: 1px solid #cdd7d3;
+  border-radius: 8px;
+  background: #fff;
+  color: #155d53;
+  cursor: pointer;
 }
 
-.search-card .scan-row button {
-  min-width: 164px;
-  padding: 0 18px;
+.scan-submit { min-height: 46px; cursor: pointer; }
+.scan-row button:disabled { cursor: wait; }
+
+.barcode-photo {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  color: #52605f;
+  font-size: .9rem;
+}
+
+.barcode-photo button {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid #cdd7d3;
+  border-radius: 8px;
+  background: #fff;
+  color: #155d53;
+  cursor: pointer;
+}
+
+@media (max-width: 520px) {
+  .scan-row { grid-template-columns: 48px minmax(0, 1fr); }
+  .scan-submit { grid-column: 1 / -1; }
+  .barcode-photo { grid-row: 4; }
 }
 
 .empty-scan {
@@ -603,18 +646,6 @@
     align-items: flex-start;
   }
 
-  .scan-hint {
-    display: none;
-  }
-
-  .search-card .scan-row {
-    grid-template-columns: 1fr;
-  }
-
-  .search-card .scan-row button {
-    min-height: 46px;
-  }
-
   .shipment-grid-main,
   .readonly-grid,
   .edit-fields {
@@ -652,3 +683,14 @@
     flex-direction: column;
   }
 }
+.quick-scan {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  margin-top: 12px;
+  font-size: .9rem;
+  cursor: pointer;
+}
+
+.quick-scan input { margin: 0; width: 18px; height: 18px; accent-color: #126963; }

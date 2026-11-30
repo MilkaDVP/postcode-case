@@ -365,50 +365,6 @@
   color: var(--green);
 }
 
-.process-progress {
-  height: 74px;
-  display: grid;
-  grid-template-columns: auto 1fr auto 1fr auto 1fr auto;
-  align-items: center;
-  padding: 0 28px;
-  margin-bottom: 20px;
-  background: #fff;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-}
-
-.progress-step {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: #8995a4;
-  font-weight: 600;
-}
-
-.progress-step b {
-  width: 30px;
-  height: 30px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: #9aa7b5;
-  color: #fff;
-}
-
-.progress-step.active {
-  color: #1c2a3a;
-}
-
-.progress-step.active b {
-  background: var(--red);
-}
-
-.progress-line {
-  height: 2px;
-  margin: 0 18px;
-  background: #dfe5eb;
-}
-
 .search-card,
 .containers-summary,
 .placeholder {
@@ -422,42 +378,6 @@
 .containers-summary h2 {
   margin: 0 0 4px;
   font-size: 17px;
-}
-
-.scan-row {
-  display: grid;
-  grid-template-columns: 1fr 140px;
-  gap: 12px;
-  margin-top: 16px;
-}
-
-.scan-row input {
-  height: 54px;
-  border: 1px solid #cbd4de;
-  border-radius: 9px;
-  padding: 0 16px;
-  font-family: ui-monospace, Consolas, monospace;
-  font-size: 16px;
-  outline: none;
-}
-
-.scan-row input:focus {
-  border-color: var(--red);
-  box-shadow: 0 0 0 3px rgba(227, 29, 59, 0.1);
-}
-
-.scan-row button {
-  border: 0;
-  border-radius: 9px;
-  background: var(--red);
-  color: #fff;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.scan-row button:disabled {
-  opacity: 0.65;
-  cursor: wait;
 }
 
 .alert {
@@ -580,15 +500,6 @@
   .shipment-grid {
     grid-template-columns: repeat(2, 1fr);
   }
-  .process-progress {
-    grid-template-columns: repeat(4, 1fr);
-  }
-  .progress-line {
-    display: none;
-  }
-  .progress-step {
-    justify-content: center;
-  }
 }
 
 @media screen {
@@ -600,8 +511,7 @@
   .navrail small { font-size: 11px; }
   .workspace { max-width: 1440px; overflow-wrap: anywhere; }
   .search-card { box-shadow: 0 3px 15px #163d370a; }
-  .barcode-label { grid-column: 1 / -1; font-weight: 650; }
-  .workspace .primary-action, .workspace .scan-row button {
+  .workspace .primary-action {
     display: inline-block; background: #126963; color: white; border: 0; border-radius: 8px;
     padding: 11px 16px; text-decoration: none; font-weight: 650;
   }
@@ -616,13 +526,9 @@
   .navrail a { flex: 1; margin: 0; height: 46px; }
   .workspace { margin: 0; padding: 14px 10px; }
   .search-card { padding: 14px; }
-  .process-progress { height: auto; padding: 10px; gap: 5px; }
-  .progress-step { flex-direction: column; text-align: center; }
   .entity-search-form, .container-facts { grid-template-columns: 1fr; }
   .workspace input, .workspace select { max-width: 100%; min-width: 0; }
 }
-.barcode-photo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
-.barcode-photo button { padding: 7px 12px; background: white; border: 1px solid #a9bfbb; border-radius: 6px; color: #18524d; cursor: pointer; }
 dialog.close-dialog { border: 1px solid var(--border); color: inherit; }
 dialog.close-dialog::backdrop { background: rgb(15 23 42 / 45%); }
 
@@ -659,20 +565,6 @@ dialog.close-dialog::backdrop { background: rgb(15 23 42 / 45%); }
   }
 }
 
-@media screen and (max-width: 430px) {
-  .process-progress {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-  }
-
-  .progress-step {
-    flex-direction: row;
-    justify-content: flex-start;
-    text-align: left;
-    overflow-wrap: normal;
-  }
-}
-
 @media screen {
   :root { --border: #e3e7e6; --muted: #52605f; }
   .app-shell { background: #f7f8f8; }
@@ -686,8 +578,6 @@ dialog.close-dialog::backdrop { background: rgb(15 23 42 / 45%); }
   .navrail svg { width: 20px; height: 20px; flex: 0 0 20px; }
   .navrail small { font-size: 12px; font-weight: 600; overflow-wrap: normal; }
   .search-card { border-radius: 14px; }
-  .workspace .scan-row { grid-template-columns: minmax(0, 1fr) minmax(164px, auto); }
-  .workspace .scan-row input { width: 100%; min-width: 0; }
   .workspace button, .workspace .primary-action { max-width: 100%; line-height: 1.3; white-space: normal; }
   .workspace button { font-family: inherit; }
   .workspace button:not(.primary-action):not(.button-primary):not(:disabled):hover { filter: brightness(.97); }
@@ -717,8 +607,6 @@ dialog.close-dialog::backdrop { background: rgb(15 23 42 / 45%); }
   .navrail { border-inline-end: 0; border-bottom: 1px solid var(--border); }
   .navrail a { min-width: 0; height: 50px; }
   .navrail small { font-size: clamp(10px, 2.8vw, 12px); }
-  .workspace .scan-row { grid-template-columns: minmax(0, 1fr); }
-  .workspace .scan-row button { min-width: 0; }
   .workspace :is(.shipment-title, .workbench-heading, .eligibility-heading, .edit-heading, .operation-heading) {
     flex-wrap: wrap; gap: 10px;
   }

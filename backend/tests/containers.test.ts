@@ -57,6 +57,17 @@ test("automatic assignment blocks duplicate, ambiguous, and incompatible shipmen
   expectAppError(() => autoAssignShipment(incompatible, "shipment-004"), "NO_COMPATIBLE_CONTAINER");
 });
 
+test("automatic assignment skips tare types incompatible with the resulting category", () => {
+  const data = structuredClone(seed);
+  const shipment = data.shipments.find(item => item.id === "c2-row-2")!;
+  const existing = autoAssignShipment(data, shipment.id).container;
+  removeContainerItem(data, existing.id, data.containerItems.find(item => item.shipmentId === shipment.id)!.id);
+  data.containerTypes.find(item => item.id === existing.containerTypeId)!.name = "Мешок М";
+
+  expectAppError(() => autoAssignShipment(data, shipment.id), "NO_COMPATIBLE_CONTAINER");
+  assert.equal(shipment.activeContainerId, null);
+});
+
 test("manual container creation, adding, and removal keep assignment and weights consistent", () => {
   const data = structuredClone(seed);
   const container = createContainer(data, {
