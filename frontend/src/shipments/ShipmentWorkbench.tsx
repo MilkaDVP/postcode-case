@@ -1,3 +1,4 @@
+import BarcodePhoto from './BarcodePhoto'
 import { Link } from 'react-router-dom'
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -285,7 +286,6 @@ export default function ShipmentWorkbench() {
           <h1>Подготовка исходящей почты</h1>
           <p>Найдите отправление, проверьте данные и устраните замечания до комплектации</p>
         </div>
-        <span className="session-badge">Сессия активна</span>
       </div>
 
       <AppSteps hasShipment={Boolean(shipment)} />
@@ -299,14 +299,14 @@ export default function ShipmentWorkbench() {
           <span className="scan-hint"><kbd>Enter</kbd> для поиска</span>
         </div>
         <form className="scan-row" onSubmit={findShipment}>
-          <label className="sr-only" htmlFor="shipment-barcode">ШИ отправления</label>
+          <label className="barcode-label" htmlFor="shipment-barcode">Штрихкод отправления</label>
           <input
             ref={barcodeInput}
             id="shipment-barcode"
             value={barcode}
             onChange={(event) => setBarcode(event.target.value)}
-            placeholder="Введите или отсканируйте ШИ"
-            aria-label="ШИ отправления"
+            placeholder="Введите или отсканируйте штрихкод"
+            aria-label="Штрихкод отправления"
             autoComplete="off"
             autoFocus
             disabled={busy !== null}
@@ -314,12 +314,19 @@ export default function ShipmentWorkbench() {
           <button type="submit" disabled={busy !== null}>{busy === 'search' ? 'Ищем…' : 'Найти отправление'}</button>
         </form>
 
+        <BarcodePhoto disabled={busy !== null} onSelect={value => {
+          setBarcode(value)
+          setSearchError(null)
+          barcodeInput.current?.focus()
+        }} />
+
         {searchError && (
           <div className="alert alert-error" role="alert">
             <span className="alert-icon" aria-hidden="true">!</span>
             <div>
               <strong>{searchError.code === 'SHIPMENT_NOT_FOUND' ? 'Отправление не найдено' : 'Не удалось найти отправление'}</strong>
               <p>{searchError.message}</p>
+              {searchError.code !== 'SHIPMENT_NOT_FOUND' && <p>Сверьте номер с этикеткой и повторите поиск. Если сервис недоступен, попробуйте позже.</p>}
               {searchError.code && <small>Код ответа: {searchError.code}</small>}
               {searchError.code === 'SHIPMENT_NOT_FOUND' && <p className="alert-hint">Проверьте ШИ и повторите поиск. Неизвестная запись не будет добавлена автоматически.</p>}
             </div>
@@ -329,7 +336,7 @@ export default function ShipmentWorkbench() {
         {!shipment && !searchError && busy !== 'search' && (
           <div className="empty-scan">
             <span className="empty-scan-icon" aria-hidden="true">⌕</span>
-            <div><strong>Готово к сканированию</strong><span>Отправление будет найдено через API backend.</span></div>
+            <div><strong>Готово к сканированию</strong><span>Введите номер с этикетки или поднесите её к сканеру.</span></div>
           </div>
         )}
 
@@ -387,10 +394,11 @@ export default function ShipmentWorkbench() {
                   ))}
                 </ul>
               ) : eligibility ? (
-                <p className="eligibility-note">Критичных замечаний не найдено. Перед комплектацией ориентируйтесь на результат проверки backend.</p>
+                <p className="eligibility-note">Проверка пройдена. Теперь можно подобрать ёмкость.</p>
               ) : (
                 <p className="eligibility-note">Показывается сохранённый статус. Запустите проверку, чтобы получить актуальные причины и рекомендации.</p>
               )}
+              {shipment && eligibility?.eligible && !shipment.activeContainerId && <Link className="primary-action" to={'/containers?shipment='+encodeURIComponent(shipment.id)+'&barcode='+encodeURIComponent(shipment.barcode)}>Перейти к комплектации</Link>}
               {eligibility && <small className="checked-at">Проверено: {formatDate(eligibility.checkedAt)}</small>}
             </section>
 
@@ -468,7 +476,7 @@ export default function ShipmentWorkbench() {
                     <label className="form-field"><span>Дата окончания хранения</span><input type="date" value={draft.storageExpiryDate} onChange={(event) => setDraft({ ...draft, storageExpiryDate: event.target.value })} /></label>
                   </div>
 
-                  {routeChanged && <div className="inline-message inline-warning">Эти изменения могут повлиять на маршрут или подбор ёмкости. После сохранения backend повторно проверит допуск и пересчитает оба направления.</div>}
+                  {routeChanged && <div className="inline-message inline-warning">Эти изменения могут повлиять на маршрут или подбор ёмкости. После сохранения система повторно проверит допуск и пересчитает оба направления.</div>}
                   <div className="form-actions">
                     <button className="button-secondary" type="button" onClick={() => { setEditOpen(false); setDraft(null); setSaveError(null) }} disabled={busy === 'save'}>Отмена</button>
                     <button className="button-primary" type="submit" disabled={busy === 'save'}>{busy === 'save' ? 'Сохраняем и проверяем…' : 'Сохранить и проверить'}</button>
@@ -482,7 +490,7 @@ export default function ShipmentWorkbench() {
 
       <section className="containers-summary">
         <div><h2>Дальше по сценарию</h2><p>После успешной проверки выберите ёмкость или запустите автоподбор.</p></div>
-        {shipment && eligibility?.eligible && !shipment.activeContainerId && <Link to={'/containers?shipment='+encodeURIComponent(shipment.id)+'&barcode='+encodeURIComponent(shipment.barcode)}>Перейти к комплектации</Link>}
+
         <div className="next-step-state">
           <span className={`state-dot ${eligibility?.eligible ? 'state-ready' : ''}`} />
           <span>{eligibility?.eligible ? 'Допуск подтверждён' : 'Ожидает допуска'}</span>

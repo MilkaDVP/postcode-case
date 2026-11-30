@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiRequestError, request } from './shipments/api'
@@ -153,6 +153,10 @@ export function Containers() {
   const [selected, setSelected] = useState<string[]>([])
   const [batch, setBatch] = useState('')
   const [closingContainer, setClosingContainer] = useState<Container | null>(null)
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    if (closingContainer && !dialog.current?.open) dialog.current?.showModal()
+  }, [closingContainer])
   const [containerNumber, setContainerNumber] = useState('')
   const [sealNumber, setSealNumber] = useState('')
   const shipment = shipmentLoad.data
@@ -208,7 +212,8 @@ export function Containers() {
             Определить направления
           </button>{' '}
           <button
-            disabled={action.busy}
+            className="primary-action"
+            disabled={action.busy || !!shipment?.activeContainerId}
             onClick={() =>
               action.run(autoAssign)
             }
@@ -246,7 +251,7 @@ export function Containers() {
             <h2>{c.barcode || c.id}</h2>
             <p>
               {labelFor(c.status)} · {c.originOffice} → {c.directionId} · Брутто{' '}
-              {c.grossWeightGrams} г
+              {c.grossWeightGrams.toLocaleString('ru-RU')} г{maxWeight > 0 && ` из ${maxWeight.toLocaleString('ru-RU')} г`}
             </p>
             <dl className="container-facts">
               <div><dt>Тип / модель</dt><dd>{c.containerType?.name ?? c.containerTypeId} · {c.containerModel?.name ?? c.containerModelId}</dd></div>
@@ -382,8 +387,10 @@ export function Containers() {
         </form>
       )}
       {closingContainer && (
-        <div className="close-dialog-backdrop">
-          <section className="close-dialog" role="dialog" aria-modal="true" aria-labelledby="close-dialog-title">
+        <dialog ref={dialog} className="close-dialog" aria-labelledby="close-dialog-title" onCancel={event => {
+          if (action.busy) event.preventDefault()
+          else setClosingContainer(null)
+        }}>
             <h2 id="close-dialog-title">Проверка перед закрытием</h2>
             <p>{closingContainer.barcode || closingContainer.id} · {closingContainer.itemCount} вложений</p>
             <ul>
@@ -421,8 +428,7 @@ export function Containers() {
               </button>
               <button disabled={action.busy} onClick={() => setClosingContainer(null)}>Отмена</button>
             </div>
-          </section>
-        </div>
+        </dialog>
       )}
     </section>
   )
@@ -454,9 +460,9 @@ function getAssignmentIssue(container: Container, shipment: Shipment): string | 
 }
 
 export function DocumentJournal() {
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const id = params.get('id')
-  const [number, setNumber] = useState('')
+  const number = params.get('number') ?? ''
   const list = useLoad<Doc[]>(
     '/documents' + (number ? '?documentNumber=' + enc(number) : ''),
   )
@@ -470,7 +476,7 @@ export function DocumentJournal() {
         <input
           type="search"
           value={number}
-          onChange={(e) => setNumber(e.target.value)}
+          onChange={(e) => setParams(e.target.value ? { number: e.target.value } : {}, { replace: true })}
         />
       </label>
       <p role="status">
@@ -484,7 +490,7 @@ export function DocumentJournal() {
       <ul>
         {list.data?.map((d) => (
           <li key={d.id}>
-            <Link to={'/documents?id=' + enc(d.id)}>
+            <Link to={'/documents?' + new URLSearchParams({ id: d.id, ...(number ? { number } : {}) })}>
               {d.documentType === 'FORM_23A' ? 'Форма 23а' : 'Ярлык'} №{' '}
               {d.documentNumber || d.id}
             </Link>{' '}
@@ -507,6 +513,7 @@ function readSnapshot(content: string | null) {
 
 function DocumentView({ id }: { id: string }) {
   const navigate = useNavigate()
+  const [params] = useSearchParams()
   const doc = useLoad<Doc>('/documents/' + enc(id))
   const jobs = useLoad<Job[]>('/documents/' + enc(id) + '/print-attempts')
   const action = useAction()
@@ -543,7 +550,7 @@ function DocumentView({ id }: { id: string }) {
   return (
     <section className="postal-preview">
       <div className="postal-controls">
-        <Link to="/documents">К журналу</Link>
+        <Link to={params.has('number') ? '/documents?number=' + enc(params.get('number')!) : '/documents'}>К журналу</Link>
         <h1>Документ № {d.documentNumber}</h1>
         <p>
           Версия {d.version} · {labelFor(d.status)}
@@ -559,6 +566,9 @@ function DocumentView({ id }: { id: string }) {
             )}
           </div>
         )}
+        {!d.dispatched && !label && d.status !== 'SUPERSEDED' && <p>{d.status === 'PRINTED'
+          ? 'Перед передачей убедитесь, что ярлык каждой ёмкости напечатан.'
+          : 'Напечатайте ярлыки ёмкостей и эту накладную, затем подтвердите результат печати.'}</p>}
         {printable && !d.dispatched && d.status !== 'SUPERSEDED' && !pending && (
           <button
             onClick={() => {
@@ -629,7 +639,11 @@ function DocumentView({ id }: { id: string }) {
 }
 
 export function History() {
-  const [query, setQuery] = useState('')
+  const [filters, setFilters] = useSearchParams()
+  const query = filters.get('q') ?? ''
+  const criteria = new URLSearchParams(filters)
+  criteria.delete('q')
+  const entityUrl = criteria.size ? '/search?' + criteria : null
   const list = useLoad<
     {
       id: string
@@ -641,15 +655,14 @@ export function History() {
     }[]
   >('/history?q=' + enc(query))
   const [entityQuery, setEntityQuery] = useState({
-    barcode: '',
-    containerId: '',
-    documentNumber: '',
-    directionId: '',
-    status: '',
-    dateFrom: '',
-    dateTo: '',
+    barcode: filters.get('barcode') ?? '',
+    containerId: filters.get('containerId') ?? '',
+    documentNumber: filters.get('documentNumber') ?? '',
+    directionId: filters.get('directionId') ?? '',
+    status: filters.get('status') ?? '',
+    dateFrom: filters.get('dateFrom') ?? '',
+    dateTo: filters.get('dateTo') ?? '',
   })
-  const [entityUrl, setEntityUrl] = useState<string | null>(null)
   const search = useLoad<{
     shipments: Matches<Shipment>
     containers: Matches<ContainerMatch>
@@ -672,13 +685,16 @@ export function History() {
     })
     if (!params.toString()) {
       setValidationError('Укажите хотя бы один критерий поиска')
-      setEntityUrl(null)
+      setFilters(query ? { q: query } : {}, { replace: true })
       return
     }
     setValidationError('')
     const url = '/search?' + params.toString()
     if (url === entityUrl) search.reload()
-    else setEntityUrl(url)
+    else {
+      if (query) params.set('q', query)
+      setFilters(params, { replace: true })
+    }
   }
 
   return (
@@ -750,7 +766,11 @@ export function History() {
         <input
           type="search"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            const next = new URLSearchParams(criteria)
+            if (e.target.value) next.set('q', e.target.value)
+            setFilters(next, { replace: true })
+          }}
         />
       </label>
       <p role="status">

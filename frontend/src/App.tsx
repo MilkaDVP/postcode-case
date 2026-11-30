@@ -11,7 +11,7 @@ function AppShell() {
         <div className="brand">
           <div className="brand-mark">П</div>
           <div>
-            <span className="brand-kicker">ПОЧТА</span>
+            <span className="brand-kicker">PostCode</span>
             <strong>Исходящая почта</strong>
           </div>
         </div>
@@ -26,12 +26,12 @@ function AppShell() {
         </div>
       </header>
 
-      <aside className="navrail" aria-label="Основная навигация">
+      <nav className="navrail" aria-label="Основная навигация">
         <NavLink to="/" end title="Обработка"><span>↗</span><small>Обработка</small></NavLink>
         <NavLink to="/containers" title="Ёмкости"><span>▣</span><small>Ёмкости</small></NavLink>
         <NavLink to="/documents" title="Документы"><span>▤</span><small>Документы</small></NavLink>
         <NavLink to="/history" title="История"><span>◷</span><small>История</small></NavLink>
-      </aside>
+      </nav>
 
       <main className="workspace">
         <Routes>
