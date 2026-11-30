@@ -312,7 +312,7 @@ export default function ShipmentWorkbench() {
           </div>
         </div>
         <form className="scan-row" onSubmit={findShipment}>
-          <label className="barcode-label" htmlFor="shipment-barcode">Штрихкод отправления <kbd aria-hidden="true">Enter</kbd></label>
+          <label className="barcode-label" htmlFor="shipment-barcode">Штрихкод отправления</label>
           <input
             ref={barcodeInput}
             id="shipment-barcode"
@@ -410,16 +410,12 @@ export default function ShipmentWorkbench() {
                 <p className="eligibility-note">Передача водителю завершена.</p>
               ) : alreadyAssigned ? (
                 <p className="eligibility-note">Отправление уже вложено. Проверьте состав в разделе «Ёмкости».</p>
-              ) : eligibility ? (
-                <p className="eligibility-note">{shipment.containerDirectionId
-                  ? 'Можно перейти к подбору ёмкости.'
-                  : 'Допуск подтверждён. Уточните направление перед подбором ёмкости.'}</p>
-              ) : (
+              ) : eligibility ? null : (
                 <p className="eligibility-note">Показывается сохранённый статус. Запустите проверку, чтобы получить актуальные причины и рекомендации.</p>
               )}
-              {shipment && eligibility?.eligible && !shipment.activeContainerId && <Link className="primary-action" to={'/containers?shipment='+encodeURIComponent(shipment.id)+'&barcode='+encodeURIComponent(shipment.barcode)}>{shipment.containerDirectionId ? 'Перейти к комплектации' : 'Проверить направление'}</Link>}
+              {shipment && eligibility?.eligible && !shipment.activeContainerId && <Link className="primary-action" to={'/containers?shipment='+encodeURIComponent(shipment.id)+'&barcode='+encodeURIComponent(shipment.barcode)}>{shipment.containerDirectionId ? 'Подобрать ёмкость' : 'Уточнить направление'}</Link>}
               {canCorrect && !cannotEdit && !editOpen && <button className="primary-action" type="button" onClick={beginEdit}>Исправить реквизиты</button>}
-              {eligibility && <small className="checked-at">Проверено: {formatDate(eligibility.checkedAt)}</small>}
+              {eligibility && !eligibility.eligible && <small className="checked-at">Проверено: {formatDate(eligibility.checkedAt)}</small>}
             </section>
 
             <section className="operation-panel">

@@ -217,13 +217,13 @@ export function Containers() {
         </p>
       )}
       {shipmentId && !shipment?.activeContainerId && (
-        <div className="action-bar">
+        <div className="action-bar container-selection-actions">
           <button
             className="primary-action"
             disabled={action.busy || Boolean(shipmentBarcode && !shipment) || !!shipment?.activeContainerId}
             onClick={() => action.run(autoAssign)}
           >
-            Подобрать и вложить
+            Вложить автоматически
           </button>{' '}
           <button
             disabled={action.busy || Boolean(shipmentBarcode && !shipment) || !!shipment?.activeContainerId}
@@ -482,14 +482,12 @@ export function Containers() {
         </dialog>
       )}
       {editingContainer && (
-        <dialog ref={dialog} className="close-dialog" aria-labelledby="container-details-title" onCancel={event => {
+        <dialog ref={dialog} className="close-dialog container-edit-dialog" aria-labelledby="container-details-title" onCancel={event => {
           if (action.busy) event.preventDefault()
           else setEditingContainer(null)
         }}>
           <h2 id="container-details-title">Реквизиты ёмкости</h2>
-          <p>{editingContainer.barcode || editingContainer.id} · {editingContainer.directionId}</p>
-          <p>Виды вложений · {contentsLabel(editingContainer)}</p>
-          <p className="container-constraint">Вид вложения берётся из карточки отправления. Чтобы исправить его, исключите отправление из ёмкости, измените данные и вложите снова.</p>
+          <p className="subtle container-edit-context">{editingContainer.barcode || editingContainer.id}</p>
           <form className="container-details-form" onSubmit={event => {
             event.preventDefault()
             if (!model) return
@@ -504,7 +502,7 @@ export function Containers() {
               setEditingContainer(null)
             })
           }}>
-            <label>Вид ёмкости
+            <label className="tare-choice">Вид ёмкости
               <select value={typeId} disabled={!catalog.data || action.busy} onChange={event => {
                 const nextType = event.target.value
                 setTypeId(nextType)
@@ -513,14 +511,14 @@ export function Containers() {
                 {catalog.data?.types.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
             </label>
-            <label>Модель тары
+            <label className="tare-choice">Модель тары
               <select value={modelId} disabled={!models.length || action.busy} onChange={event => setModelId(event.target.value)}>
                 {models.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
             </label>
             <label>Номер тары <input value={containerNumber} disabled={action.busy} onChange={event => setContainerNumber(event.target.value)} /></label>
             <label>Номер пломбы <input value={sealNumber} disabled={action.busy} onChange={event => setSealNumber(event.target.value)} /></label>
-            {model && revisedMass !== null && <p role="status">Расчёт массы · {grams(revisedMass)} из {grams(model.maxWeightGrams)}. Тара {grams(model.tareWeightGrams)}.</p>}
+            {model && revisedMass !== null && <p className="close-summary edit-mass" role="status"><strong>Масса брутто</strong><span>{grams(revisedMass)} из {grams(model.maxWeightGrams)}</span></p>}
             <ActionFeedback message={action.message || catalog.error || (!catalog.data ? 'Загружаем справочник тары…' : '')} details={action.details} />
             <div className="close-dialog-actions">
               <button type="submit" className="primary-action" disabled={!model || action.busy}>Сохранить реквизиты</button>

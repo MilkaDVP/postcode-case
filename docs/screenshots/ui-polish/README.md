@@ -13,6 +13,8 @@
 
 - [Регистрация](after/00-register.png)
 - [Результат допуска к обработке](after/02-admission.png)
+- [Автоматическое вложение и проверка направления](after/13-selection-actions.png)
+- [Диалог редактирования реквизитов тары](after/10-details.png)
 - [Закрытие ёмкости на 390 px](after/11-close-dialog-390.png)
 - [Отказ при закрытии](after/04-close-error.png)
 - [Запись результата печати](after/12-print-feedback-label.png)
