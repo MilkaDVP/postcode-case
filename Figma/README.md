@@ -4,6 +4,7 @@
 | --- | --- |
 | [01-operator-workstation.svg](01-operator-workstation.svg) | Поиск отправления и карточка с результатом проверки |
 | [02-workflow-states.svg](02-workflow-states.svg) | Ошибка поиска, маршрутизация, комплектация, реквизиты тары, отказ при закрытии, документы и история |
+| [03-operator-access.svg](03-operator-access.svg) | Вход и создание учётной записи |
 | [print-templates](print-templates/) | Ярлык тары и накладная ф.23а |
 
 Импортируйте SVG в проект Figma и разнесите группы по фреймам. Для связей между фреймами используйте [карту переходов](handoff/interaction-map.md). Когда меняется приложение, обновите генератор и запустите `python3 Figma/source/make_svg.py`.

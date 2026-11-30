@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="520" viewBox="0 0 980 520"><rect x="0" y="0" width="980" height="520" rx="0" fill="#ffffff" stroke="none"/>
+<rect x="18" y="18" width="460" height="478" rx="14" fill="#f7f8f8" stroke="#e3e7e6"/>
+<g transform="translate(18 18)">
+<rect x="22" y="72" width="416" height="388" rx="16" fill="#ffffff" stroke="#e3e7e6"/>
+<text x="42" y="112" fill="#126963" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="700">PostCode · Исходящая почта</text>
+<text x="42" y="149" fill="#173641" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700">Войти в PostCode</text>
+<text x="42" y="196" fill="#173641" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="650">Логин</text>
+<rect x="42" y="205" width="376" height="40" rx="8" fill="#ffffff" stroke="#e3e7e6"/>
+<text x="53" y="231" fill="#52605f" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400">
+</text>
+<text x="42" y="268" fill="#173641" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="650">Пароль</text>
+<rect x="42" y="277" width="376" height="40" rx="8" fill="#ffffff" stroke="#e3e7e6"/>
+<text x="53" y="303" fill="#52605f" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400">
+</text>
+<rect x="42" y="332" width="376" height="38" rx="8" fill="#126963" stroke="#126963"/>
+<text x="54" y="357" fill="#ffffff" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="650">Войти</text>
+<text x="42" y="405" fill="#126963" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="650">Зарегистрироваться</text>
+</g>
+<rect x="496" y="18" width="460" height="478" rx="14" fill="#f7f8f8" stroke="#e3e7e6"/>
+<g transform="translate(496 18)">
+<rect x="22" y="72" width="416" height="388" rx="16" fill="#ffffff" stroke="#e3e7e6"/>
+<text x="42" y="112" fill="#126963" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="700">PostCode · Исходящая почта</text>
+<text x="42" y="149" fill="#173641" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700">Создать учётную запись</text>
+<text x="42" y="193" fill="#173641" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="650">Имя оператора</text>
+<rect x="42" y="202" width="376" height="40" rx="8" fill="#ffffff" stroke="#e3e7e6"/>
+<text x="53" y="228" fill="#52605f" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400">
+</text>
+<text x="42" y="258" fill="#173641" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="650">Логин</text>
+<rect x="42" y="267" width="376" height="40" rx="8" fill="#ffffff" stroke="#e3e7e6"/>
+<text x="53" y="293" fill="#52605f" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400">
+</text>
+<text x="42" y="323" fill="#173641" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="650">Пароль</text>
+<rect x="42" y="332" width="376" height="40" rx="8" fill="#ffffff" stroke="#e3e7e6"/>
+<text x="53" y="358" fill="#52605f" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400">
+</text>
+<rect x="42" y="389" width="376" height="38" rx="8" fill="#126963" stroke="#126963"/>
+<text x="54" y="414" fill="#ffffff" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="650">Создать учётную запись</text>
+</g>
+</svg>

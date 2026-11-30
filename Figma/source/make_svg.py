@@ -41,7 +41,9 @@ def frame(x, y, title, active, body):
     return (f'<g id="{active}-{y}-{x}" transform="translate({x} {y})">'
             + rect(0, 0, 720, 478, BG, 12, BORDER) + rect(1, 1, 718, 50, "#ffffff", 10)
             + text(22, 32, "PostCode · Исходящая почта", 17, INK, 700)
-            + text(584, 32, "ОПС 620000", 14, MUTED)
+            + text(403, 32, "ОПС 620000", 13, MUTED)
+            + text(505, 32, "Демо-оператор", 13, INK, 650)
+            + text(645, 32, "Выйти", 13, GREEN, 650)
             + "".join(tabs) + text(22, 145, title, 24, INK, 700)
             + rect(22, 164, 676, 292, "#ffffff", 12, BORDER) + body + '</g>')
 
@@ -105,7 +107,10 @@ routing = (text(42, 207, "IN261116000017 · Досыл", 19, INK, 700)
            + button(42, 226, "Проверить направление", 207, False)
            + note(42, 289, "Подходящее правило маршрутизации не найдено",
                   "Сверьте индекс назначения и реквизиты отправления.", 624, True))
-save("02-workflow-states.svg", 1500, 2002, [
+pending_dispatch = (text(42, 202, "Накладная ф.23а · Напечатан", 20, INK, 700)
+                    + note(42, 225, "Что осталось перед передачей", "Распечатайте ярлык ёмкости CNT-DEMO-001.", 624)
+                    + button(42, 321, "Открыть ярлык", 168, False))
+save("02-workflow-states.svg", 1500, 2498, [
     frame(18, 18, "Отправление не найдено", "Обработка", unknown),
     frame(756, 18, "Комплектация ёмкостей", "Ёмкости", packing),
     frame(18, 514, "Реквизиты ёмкости", "Ёмкости", packing_edit),
@@ -114,4 +119,23 @@ save("02-workflow-states.svg", 1500, 2002, [
     frame(756, 1010, "Журнал действий", "История", history),
     frame(18, 1506, "Исправить реквизиты", "Обработка", fix),
     frame(756, 1506, "Маршрутизация", "Ёмкости", routing),
+    frame(18, 2002, "Документы и передача", "Документы", pending_dispatch),
+])
+
+auth_login = (field(42, 196, "Логин", "", 376)
+              + field(42, 268, "Пароль", "", 376)
+              + button(42, 332, "Войти", 376)
+              + text(42, 405, "Зарегистрироваться", 14, GREEN, 650))
+auth_register = (field(42, 193, "Имя оператора", "", 376)
+                 + field(42, 258, "Логин", "", 376)
+                 + field(42, 323, "Пароль", "", 376)
+                 + button(42, 389, "Создать учётную запись", 376))
+save("03-operator-access.svg", 980, 520, [
+    rect(x, 18, 460, 478, BG, 14, BORDER)
+    + f'<g transform="translate({x} 18)">'
+    + rect(22, 72, 416, 388, "#ffffff", 16, BORDER)
+    + text(42, 112, "PostCode · Исходящая почта", 16, GREEN, 700)
+    + text(42, 149, title, 22, INK, 700)
+    + body + '</g>'
+    for x, title, body in [(18, "Войти в PostCode", auth_login), (496, "Создать учётную запись", auth_register)]
 ])

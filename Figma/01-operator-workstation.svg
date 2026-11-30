@@ -3,7 +3,9 @@
 <rect x="0" y="0" width="720" height="478" rx="12" fill="#f7f8f8" stroke="#e3e7e6"/>
 <rect x="1" y="1" width="718" height="50" rx="10" fill="#ffffff" stroke="none"/>
 <text x="22" y="32" fill="#173641" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700">PostCode · Исходящая почта</text>
-<text x="584" y="32" fill="#52605f" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400">ОПС 620000</text>
+<text x="403" y="32" fill="#52605f" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400">ОПС 620000</text>
+<text x="505" y="32" fill="#173641" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="650">Демо-оператор</text>
+<text x="645" y="32" fill="#126963" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="650">Выйти</text>
 <rect x="22" y="65" width="116" height="38" rx="8" fill="#e0ebe7" stroke="none"/>
 <text x="34" y="90" fill="#145951" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="650">Обработка</text>
 <rect x="148" y="65" width="116" height="38" rx="8" fill="#f0f2f1" stroke="none"/>
@@ -29,7 +31,9 @@
 <rect x="0" y="0" width="720" height="478" rx="12" fill="#f7f8f8" stroke="#e3e7e6"/>
 <rect x="1" y="1" width="718" height="50" rx="10" fill="#ffffff" stroke="none"/>
 <text x="22" y="32" fill="#173641" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700">PostCode · Исходящая почта</text>
-<text x="584" y="32" fill="#52605f" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400">ОПС 620000</text>
+<text x="403" y="32" fill="#52605f" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400">ОПС 620000</text>
+<text x="505" y="32" fill="#173641" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="650">Демо-оператор</text>
+<text x="645" y="32" fill="#126963" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="650">Выйти</text>
 <rect x="22" y="65" width="116" height="38" rx="8" fill="#e0ebe7" stroke="none"/>
 <text x="34" y="90" fill="#145951" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="650">Обработка</text>
 <rect x="148" y="65" width="116" height="38" rx="8" fill="#f0f2f1" stroke="none"/>
