@@ -1,3 +1,4 @@
+import { compatibilityFor, containerCompatibility } from "../references/referenceData.js";
 import type { ContainerDetails } from "@postcode/contracts";
 import type { DatabaseSnapshot } from "../../repositories/database.types.js";
 import { classifyContainer } from "../documents/containerClassification.js";
@@ -31,6 +32,9 @@ export function getContainerDetails(data: DatabaseSnapshot, containerId: string)
     attachmentType: classification.attachmentType,
     markings: classification.markings,
     classificationDiagnostic: classification.diagnostic,
+    classificationBlocksClosing: type !== null
+      && containerCompatibility.some(entry => entry.containerType === type.name)
+      && (!classification.category || compatibilityFor(classification.category, type.name) !== true),
   };
 }
 

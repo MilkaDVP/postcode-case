@@ -189,6 +189,7 @@ export interface ContainerDetails extends Container {
   attachmentType: string | null;
   markings: string[];
   classificationDiagnostic: string | null;
+  classificationBlocksClosing: boolean;
 }
 
 export interface Document {

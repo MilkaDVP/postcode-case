@@ -122,10 +122,7 @@ npm run build
 
 ## Макеты
 
-Основной операторский макет — [01-operator-workstation.svg](Figma/01-operator-workstation.svg).
-Дополнительные состояния и сценарии — [02-workflow-states.svg](Figma/02-workflow-states.svg).
-
-Дополнительные материалы:
+[Редактируемые макеты PostCode в Figma](https://www.figma.com/design/BXGUcyj9jAETtkDA5PCsHP) содержат рабочие экраны для компьютера и телефона. [Исходники для импорта и handoff](Figma/README.md) хранятся в репозитории.
 
 - [UI specification](Figma/handoff/ui-spec.md)
 - [Interaction map](Figma/handoff/interaction-map.md)

@@ -54,7 +54,17 @@ export function createApp() {
       throw new AppError("VALIDATION_ERROR", "Дата начала не может быть позже даты окончания", 422);
     }
     const query = q?.toLowerCase();
-    const data = repository.read().auditLogs
+    const snapshot = repository.read();
+    const names = new Map<string, string>([
+      ...snapshot.shipments.map(item => [`SHIPMENT:${item.id}`, `Отправление ${item.barcode}`] as const),
+      ...snapshot.containers.map(item => [`CONTAINER:${item.id}`, `Ёмкость ${item.barcode ?? item.id}`] as const),
+      ...snapshot.documents.map(item => [`DOCUMENT:${item.id}`,
+        `${item.documentType === "FORM_23A" ? "Накладная" : "Ярлык"} № ${item.documentNumber ?? item.id}`] as const),
+    ]);
+    const objectLabel = (event: typeof snapshot.auditLogs[number]) => event.objectType === "SEARCH" ? "Поиск по журналу"
+      : event.objectType === "BATCH" ? `Партия ${event.objectId}`
+      : names.get(`${event.objectType}:${event.objectId}`) ?? event.objectId;
+    const data = snapshot.auditLogs
       .filter((event) => {
         const eventDate = event.occurredAt.slice(0, 10);
         if (dateFrom && eventDate < dateFrom) return false;
@@ -64,6 +74,7 @@ export function createApp() {
         if (query && ![
           event.occurredAt,
           event.objectId,
+          objectLabel(event),
           event.objectType,
           event.eventType,
           event.description ?? "",
@@ -73,7 +84,8 @@ export function createApp() {
         return true;
       })
       .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt) || b.id.localeCompare(a.id))
-      .slice(0, limit);
+      .slice(0, limit)
+      .map(event => ({ ...event, objectLabel: objectLabel(event) }));
     res.json({ success: true, data });
   });
 

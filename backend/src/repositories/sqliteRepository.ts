@@ -121,6 +121,13 @@ export class SqliteRepository {
       ORDER BY occurredAt DESC, id DESC LIMIT 200`).all(query, query, query);
   }
 
+  hasTestData(): boolean {
+    const row = this.database.prepare(
+      "SELECT EXISTS(SELECT 1 FROM shipments WHERE sourceSystem IN ('DEMO', 'C2_DEMO', 'WORKBOOK_DEMO')) AS present",
+    ).get() as { present: number };
+    return row.present === 1;
+  }
+
   getReferenceData() {
     const ranks = this.database.prepare(`SELECT code, name, allowedMailTypes
       FROM mail_ranks ORDER BY CAST(code AS INTEGER)`).all();

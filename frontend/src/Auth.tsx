@@ -1,3 +1,4 @@
+import Brand from './Brand'
 import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
@@ -5,7 +6,7 @@ import { request, setCsrfToken } from './shipments/api'
 import './auth.css'
 
 type Operator = { id: string; name: string; login: string }
-type Session = { operator: Operator; csrfToken: string }
+type Session = { operator: Operator; csrfToken: string; demoData: boolean }
 
 function nextPath(value: unknown): string {
   if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || value.includes('\\')) return '/'
@@ -15,7 +16,7 @@ function nextPath(value: unknown): string {
     : '/'
 }
 
-export function AuthGate({ children }: { children: (operator: Operator, signOut: () => Promise<void>) => ReactNode }) {
+export function AuthGate({ children }: { children: (operator: Operator, signOut: () => Promise<void>, demoData: boolean) => ReactNode }) {
   const location = useLocation()
   const [session, setSession] = useState<Session | null | undefined>(undefined)
   const [failed, setFailed] = useState(false)
@@ -53,7 +54,7 @@ export function AuthGate({ children }: { children: (operator: Operator, signOut:
     await request('/auth/logout', { method: 'POST' })
     setExpired(false)
     apply(null)
-  })
+  }, session.demoData)
 }
 
 function AuthForm({ register, next, expired, onSuccess }: {
@@ -85,18 +86,20 @@ function AuthForm({ register, next, expired, onSuccess }: {
   return (
     <main className="auth-layout">
       <section className="auth-card" aria-labelledby="auth-title">
-        <div className="auth-brand"><span className="brand-mark" aria-hidden="true">П</span><span>PostCode<br /><small>Исходящая почта</small></span></div>
+        <Brand />
         <h1 id="auth-title">{register ? 'Создать учётную запись' : 'Войти в PostCode'}</h1>
         {expired && <p role="status">Сеанс завершился. Войдите снова, чтобы продолжить.</p>}
         <form onSubmit={submit}>
           {register && <label>Имя оператора<input name="name" autoComplete="name" minLength={2} maxLength={80} required autoFocus /></label>}
           <label>Логин<input name="login" autoComplete="username" autoCapitalize="none" spellCheck={false}
             autoFocus={!register} required minLength={register ? 3 : undefined} maxLength={40}
-            aria-describedby={register ? 'login-help' : undefined} /></label>
-          {register && <small id="login-help">От 3 символов. Латинские буквы, цифры, точка, дефис или подчёркивание.</small>}
+            aria-describedby={register ? 'login-help' : undefined} />
+            {register && <small id="login-help">От 3 символов. Латиница, цифры, точка, дефис или подчёркивание.</small>}
+          </label>
           <label>Пароль<input name="password" type="password" autoComplete={register ? 'new-password' : 'current-password'}
-            required minLength={register ? 10 : undefined} maxLength={128} aria-describedby={register ? 'password-help' : undefined} /></label>
-          {register && <small id="password-help">Не менее 10 символов.</small>}
+            required minLength={register ? 10 : undefined} maxLength={128} aria-describedby={register ? 'password-help' : undefined} />
+            {register && <small id="password-help">Не менее 10 символов.</small>}
+          </label>
           {error && <p role="alert" className="auth-error">{error}</p>}
           <button type="submit" disabled={busy}>{busy ? 'Подождите…' : register ? 'Создать учётную запись' : 'Войти'}</button>
         </form>

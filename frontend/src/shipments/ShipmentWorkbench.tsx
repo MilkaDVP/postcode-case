@@ -309,12 +309,10 @@ export default function ShipmentWorkbench() {
         <div className="workbench-heading">
           <div>
             <h2>Найти отправление</h2>
-            <p className="section-description">Для поиска введите штрихкод и нажмите Enter.</p>
           </div>
-          <span className="scan-hint"><kbd>Enter</kbd> для поиска</span>
         </div>
         <form className="scan-row" onSubmit={findShipment}>
-          <label className="barcode-label" htmlFor="shipment-barcode">Штрихкод отправления</label>
+          <label className="barcode-label" htmlFor="shipment-barcode">Штрихкод отправления <kbd aria-hidden="true">Enter</kbd></label>
           <input
             ref={barcodeInput}
             id="shipment-barcode"
@@ -390,7 +388,6 @@ export default function ShipmentWorkbench() {
             <section className={`eligibility eligibility-${(eligibility?.status ?? shipment.eligibilityStatus).toLowerCase()}`} aria-live="polite">
               <div className="eligibility-heading">
                 <div>
-                  <span className="eyebrow">РЕЗУЛЬТАТ ПРОВЕРКИ</span>
                   <h4>{eligibilityLabels[eligibility?.status ?? shipment.eligibilityStatus]}</h4>
                 </div>
                 {!cannotEdit && <button className="button-secondary button-compact" type="button" onClick={recheckShipment} disabled={busy !== null}>
@@ -415,7 +412,7 @@ export default function ShipmentWorkbench() {
                 <p className="eligibility-note">Отправление уже вложено. Проверьте состав в разделе «Ёмкости».</p>
               ) : eligibility ? (
                 <p className="eligibility-note">{shipment.containerDirectionId
-                  ? 'Проверка пройдена. Теперь можно подобрать ёмкость.'
+                  ? 'Можно перейти к подбору ёмкости.'
                   : 'Допуск подтверждён. Уточните направление перед подбором ёмкости.'}</p>
               ) : (
                 <p className="eligibility-note">Показывается сохранённый статус. Запустите проверку, чтобы получить актуальные причины и рекомендации.</p>
@@ -427,7 +424,7 @@ export default function ShipmentWorkbench() {
 
             <section className="operation-panel">
               <div className="operation-heading">
-                <div><span className="eyebrow">ОПЕРАЦИОННЫЕ ДАННЫЕ</span><h4>Последняя операция</h4></div>
+                <div><h4>Последняя операция</h4></div>
                 <span className="operation-count">{operations.length} {operations.length === 1 ? 'операция' : operations.length > 1 && operations.length < 5 ? 'операции' : 'операций'}</span>
               </div>
               {operationsError ? (
@@ -435,7 +432,7 @@ export default function ShipmentWorkbench() {
               ) : latestOperation ? (
                 <div className="latest-operation">
                   <span className="operation-dot" aria-hidden="true" />
-                  <div><strong>{latestOperation.operationName}</strong><span>{latestOperation.operationCode}{latestOperation.reason ? ` · ${latestOperation.reason}` : ''}</span></div>
+                  <div><strong>{latestOperation.operationName}</strong>{latestOperation.reason && <span>{latestOperation.reason}</span>}</div>
                   <time dateTime={latestOperation.operationDate}>{formatDate(latestOperation.operationDate)}</time>
                 </div>
               ) : (
@@ -458,7 +455,7 @@ export default function ShipmentWorkbench() {
 
             <section className="edit-panel">
               <div className="edit-heading">
-                <div><span className="eyebrow">РЕКВИЗИТЫ</span><h4>Данные отправления</h4></div>
+                <div><h4>Данные отправления</h4></div>
                 {!editOpen && (
                   <button className="button-secondary" type="button" onClick={beginEdit} disabled={cannotEdit} title={alreadyAssigned ? 'Сначала исключите отправление из открытой ёмкости' : dispatched ? 'Переданное отправление нельзя менять' : undefined}>
                     Изменить данные
