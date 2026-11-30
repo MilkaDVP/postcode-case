@@ -292,6 +292,7 @@ export default function ShipmentWorkbench() {
   const dispatched = shipment?.status === 'DISPATCHED'
   const alreadyAssigned = !dispatched && Boolean(shipment?.activeContainerId)
   const cannotEdit = alreadyAssigned || dispatched
+  const canCorrect = eligibility?.issues.some(issue => issue.code !== 'RETURN_GROUND_UNCONFIRMED')
 
   return (
     <>
@@ -420,7 +421,7 @@ export default function ShipmentWorkbench() {
                 <p className="eligibility-note">Показывается сохранённый статус. Запустите проверку, чтобы получить актуальные причины и рекомендации.</p>
               )}
               {shipment && eligibility?.eligible && !shipment.activeContainerId && <Link className="primary-action" to={'/containers?shipment='+encodeURIComponent(shipment.id)+'&barcode='+encodeURIComponent(shipment.barcode)}>{shipment.containerDirectionId ? 'Перейти к комплектации' : 'Проверить направление'}</Link>}
-              {eligibility && !eligibility.eligible && !cannotEdit && !editOpen && <button className="primary-action" type="button" onClick={beginEdit}>Исправить реквизиты</button>}
+              {canCorrect && !cannotEdit && !editOpen && <button className="primary-action" type="button" onClick={beginEdit}>Исправить реквизиты</button>}
               {eligibility && <small className="checked-at">Проверено: {formatDate(eligibility.checkedAt)}</small>}
             </section>
 
