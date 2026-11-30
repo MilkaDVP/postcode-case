@@ -14,7 +14,7 @@ export interface CreateContainerInput {
   barcode?: string;
 }
 
-function assertCompatible(data: DatabaseSnapshot, containerTypeId: string, shipment: Shipment): void {
+export function assertCompatible(data: DatabaseSnapshot, containerTypeId: string, shipment: Shipment): void {
   const containerType = data.containerTypes.find((item) => item.id === containerTypeId);
   if (!containerType) {
     throw new AppError("CONTAINER_TYPE_NOT_FOUND", "Тип ёмкости не найден", 404);

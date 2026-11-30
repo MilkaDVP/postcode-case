@@ -84,7 +84,7 @@ test("document writes preserve closed SQLite containers with active contents", a
     repo.writeDocuments(snapshot);
     const saved = repo.read();
     assert.equal(saved.documents[0]?.status, "PRINTED");
-    assert.equal(saved.containers[0]?.status, "CLOSED");
+    assert.equal(saved.containers[0]?.status, "DOCUMENTED");
     assert.deepEqual(saved.containerItems, snapshot.containerItems);
     assert.ok(repo.searchHistory(document.id).length > 0);
   } finally { repo.close(); rmSync(directory, { recursive: true, force: true }); }

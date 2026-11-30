@@ -66,7 +66,10 @@ npm test         # тесты
 | GET | `/api/documents/:id` | Получение документа и списка связанных ёмкостей |
 | GET | `/api/documents/:id/print-attempts` | История печати |
 | POST | `/api/documents/:id/print-attempts` | Регистрация результата печати |
-| GET | `/api/history?q=:query` | Поиск по истории действий |
+| GET | `/api/search` | Поиск отправлений, ёмкостей и документов |
+| GET | `/api/history` | Поиск и фильтрация истории действий |
+| GET | `/api/dispatch` | История локальных передач |
+| POST | `/api/dispatch` | Подтверждение локальной передачи партии |
 
 Формат ответов:
 

@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 import { Router } from "express";
 import { z } from "zod";
 import { repository } from "../repositories/repository.js";
@@ -155,6 +156,9 @@ shipmentsRouter.post("/:id/eligibility-check", (req, res) => {
   if (!shipment) {
     throw new AppError("SHIPMENT_NOT_FOUND", "Отправление не найдено", 404);
   }
+  if (shipment.status === "DISPATCHED") {
+    throw new AppError("SHIPMENT_DISPATCHED", "Переданное отправление нельзя повторно проверять или изменять", 409);
+  }
 
   const result = checkShipmentEligibility(shipment, data);
   saveShipmentRouting(shipment, shipment.originOffice, data);
@@ -165,6 +169,16 @@ shipmentsRouter.post("/:id/eligibility-check", (req, res) => {
       ? "BLOCKED"
       : "NEEDS_REVIEW";
   shipment.updatedAt = result.checkedAt;
+  data.auditLogs.push({
+    id: randomUUID(),
+    eventType: "ELIGIBILITY_CHECKED",
+    objectType: "SHIPMENT",
+    objectId: shipment.id,
+    occurredAt: result.checkedAt,
+    source: "API",
+    changes: JSON.stringify({ status: result.status, issueCodes: result.issues.map((issue) => issue.code) }),
+    description: "Проверена возможность обработки отправления",
+  });
   repository.write(data);
 
   res.json({ success: true, data: result });
@@ -182,6 +196,9 @@ shipmentsRouter.patch("/:id", (req, res) => {
     throw new AppError("SHIPMENT_NOT_FOUND", "Отправление не найдено", 404);
   }
 
+  if (shipment.status === "DISPATCHED") {
+    throw new AppError("SHIPMENT_DISPATCHED", "Переданное отправление нельзя изменять", 409);
+  }
   if (shipment.activeContainerId !== null) {
     throw new AppError(
       "SHIPMENT_ASSIGNED",
@@ -201,6 +218,16 @@ shipmentsRouter.patch("/:id", (req, res) => {
       ? "BLOCKED"
       : "NEEDS_REVIEW";
   shipment.updatedAt = result.checkedAt;
+  data.auditLogs.push({
+    id: randomUUID(),
+    eventType: "UPDATED",
+    objectType: "SHIPMENT",
+    objectId: shipment.id,
+    occurredAt: result.checkedAt,
+    source: "API",
+    changes: JSON.stringify({ fields: Object.keys(input) }),
+    description: "Изменены данные отправления",
+  });
   repository.write(data);
   res.json({ success: true, data: shipment });
 });

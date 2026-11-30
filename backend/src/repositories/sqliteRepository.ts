@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { DatabaseSnapshot } from "./database.types.js";
+import type { AuditLog } from "../modules/audit/audit.types.js";
 
 type Row = Record<string, string | number | null>;
 
@@ -20,6 +21,30 @@ export class SqliteRepository {
     this.database.exec("PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON");
     const resolvedSchemaFile = path.resolve(process.cwd(), schemaFile);
     this.database.exec(fs.readFileSync(resolvedSchemaFile, "utf8"));
+    const auditTable = this.database.prepare(
+      "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'auditLogs'",
+    ).get() as { sql: string } | undefined;
+    if (auditTable && !auditTable.sql.includes("'SEARCHED'")) {
+      this.database.exec(`
+        BEGIN IMMEDIATE;
+        CREATE TABLE auditLogs_migrated (
+          id TEXT PRIMARY KEY NOT NULL,
+          eventType TEXT NOT NULL CHECK (eventType IN ('CREATED', 'UPDATED', 'STATUS_CHANGED', 'SEARCHED', 'ELIGIBILITY_CHECKED', 'DOCUMENT_GENERATED', 'PRINT_ATTEMPTED', 'DISPATCHED')),
+          objectType TEXT NOT NULL,
+          objectId TEXT NOT NULL,
+          occurredAt TEXT NOT NULL,
+          source TEXT NOT NULL,
+          changes TEXT,
+          description TEXT
+        );
+        INSERT INTO auditLogs_migrated
+          (id, eventType, objectType, objectId, occurredAt, source, changes, description)
+          SELECT id, eventType, objectType, objectId, occurredAt, source, changes, description FROM auditLogs;
+        DROP TABLE auditLogs;
+        ALTER TABLE auditLogs_migrated RENAME TO auditLogs;
+        COMMIT;
+      `);
+    }
     const containerTypeColumns = this.database.prepare("PRAGMA table_info(containerTypes)").all() as { name: string }[];
     if (!containerTypeColumns.some((column) => column.name === "compatibleMailGroups")) {
       this.database.exec("ALTER TABLE containerTypes ADD COLUMN compatibleMailGroups TEXT NOT NULL DEFAULT '[]'");
@@ -38,6 +63,13 @@ export class SqliteRepository {
       FROM auditLogs
       WHERE instr(objectId, ?) OR instr(COALESCE(description, ''), ?) OR instr(occurredAt, ?)
       ORDER BY occurredAt DESC, id DESC LIMIT 200`).all(query, query, query);
+  }
+
+  appendAuditLog(log: AuditLog): void {
+    this.database.prepare(`INSERT INTO auditLogs
+      (id, eventType, objectType, objectId, occurredAt, source, changes, description)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(log.id, log.eventType, log.objectType, log.objectId, log.occurredAt, log.source, log.changes, log.description);
   }
 
   read(): DatabaseSnapshot {
@@ -59,6 +91,7 @@ export class SqliteRepository {
       documents: this.rows("documents"),
       documentContainers: this.rows("documentContainers"),
       printJobs: this.rows("printJobs"),
+      dispatches: this.rows("dispatches"),
       auditLogs: this.rows("auditLogs"),
     };
     return snapshot;
@@ -68,6 +101,7 @@ export class SqliteRepository {
     this.database.exec("BEGIN IMMEDIATE");
     try {
       this.database.exec(`
+        DELETE FROM dispatches;
         DELETE FROM printJobs;
         DELETE FROM documentContainers;
         DELETE FROM documents;
@@ -97,7 +131,7 @@ export class SqliteRepository {
         snapshot.containerModels.map((item) => [item.id, item.containerTypeId, item.name, item.tareWeightGrams, item.maxWeightGrams, item.createdAt, item.updatedAt]));
       this.insertMany("containers",
         "id, barcode, originOffice, directionId, containerTypeId, containerModelId, status, tareWeightGrams, contentsWeightGrams, grossWeightGrams, containerNumber, sealNumber, createdAt, closedAt, updatedAt",
-        snapshot.containers.map((item) => [item.id, item.barcode, item.originOffice, item.directionId, item.containerTypeId, item.containerModelId, item.status, item.tareWeightGrams, item.contentsWeightGrams, item.grossWeightGrams, item.containerNumber, item.sealNumber, item.createdAt, item.closedAt, item.updatedAt]));
+        snapshot.containers.map((item) => [item.id, item.barcode, item.originOffice, item.directionId, item.containerTypeId, item.containerModelId, "OPEN", item.tareWeightGrams, item.contentsWeightGrams, item.grossWeightGrams, item.containerNumber, item.sealNumber, item.createdAt, item.closedAt, item.updatedAt]));
       this.insertMany("shipments",
         "id, barcode, originOffice, sourceSystem, processingType, mailType, mailGroup, classification, category, rank, dispatchMethod, weightGrams, destinationIndex, destinationCountryCode, returnReason, storageExpiryDate, eligibilityStatus, status, containerDirectionId, invoiceDirectionId, activeContainerId, createdAt, updatedAt",
         snapshot.shipments.map((item) => [item.id, item.barcode, item.originOffice, item.sourceSystem, item.processingType, item.mailType, item.mailGroup, item.classification, item.category, item.rank, item.dispatchMethod, item.weightGrams, item.destinationIndex, item.destinationCountryCode, item.returnReason, item.storageExpiryDate, item.eligibilityStatus, item.status, item.containerDirectionId, item.invoiceDirectionId, item.activeContainerId, item.createdAt, item.updatedAt]));
@@ -107,6 +141,10 @@ export class SqliteRepository {
       this.insertMany("containerItems",
         "id, containerId, shipmentId, childContainerId, addedAt, removedAt, operatorId, source",
         snapshot.containerItems.map((item) => [item.id, item.containerId, item.shipmentId, item.childContainerId, item.addedAt, item.removedAt, item.operatorId, item.source]));
+      const updateContainerStatus = this.database.prepare("UPDATE containers SET status = ? WHERE id = ?");
+      for (const container of snapshot.containers) {
+        updateContainerStatus.run(container.status, container.id);
+      }
       this.insertDocumentData(snapshot);
 
       seedReferences?.(this.database);
@@ -120,7 +158,11 @@ export class SqliteRepository {
   writeDocuments(snapshot: DatabaseSnapshot): void {
     this.database.exec("BEGIN IMMEDIATE");
     try {
-      this.database.exec("DELETE FROM printJobs; DELETE FROM documentContainers; DELETE FROM documents; DELETE FROM auditLogs;");
+      this.database.exec("DELETE FROM dispatches; DELETE FROM printJobs; DELETE FROM documentContainers; DELETE FROM documents; DELETE FROM auditLogs;");
+      const updateContainerStatus = this.database.prepare("UPDATE containers SET status = ? WHERE id = ?");
+      for (const container of snapshot.containers) {
+        updateContainerStatus.run(container.status, container.id);
+      }
       this.insertDocumentData(snapshot);
       this.database.exec("COMMIT");
     } catch (error) {
@@ -138,6 +180,9 @@ export class SqliteRepository {
     this.insertMany("printJobs",
       "id, documentId, attemptNumber, attemptedAt, result, errorMessage, operatorId, createdAt",
       snapshot.printJobs.map((item) => [item.id, item.documentId, item.attemptNumber, item.attemptedAt, item.result, item.errorMessage, item.operatorId, item.createdAt]));
+    this.insertMany("dispatches",
+      "id, documentId, batchId, operatorId, dispatchedAt, createdAt",
+      snapshot.dispatches.map((item) => [item.id, item.documentId, item.batchId, item.operatorId, item.dispatchedAt, item.createdAt]));
     this.insertMany("auditLogs",
       "id, eventType, objectType, objectId, occurredAt, source, changes, description",
       snapshot.auditLogs.map((item) => [item.id, item.eventType, item.objectType, item.objectId, item.occurredAt, item.source, item.changes, item.description]));

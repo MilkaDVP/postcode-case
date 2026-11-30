@@ -6,7 +6,15 @@ export type DocumentStatus = "NOT_CREATED" | "GENERATED" | "PRINT_PENDING" | "PR
 export type DocumentType = "CONTAINER_LABEL" | "FORM_23A";
 export type RoutingStatus = "RESOLVED" | "NOT_FOUND" | "AMBIGUOUS";
 export type PrintResult = "SUCCESS" | "ERROR";
-export type AuditEventType = "CREATED" | "UPDATED" | "STATUS_CHANGED" | "DOCUMENT_GENERATED" | "PRINT_ATTEMPTED" | "DISPATCHED";
+export type AuditEventType =
+  | "CREATED"
+  | "UPDATED"
+  | "STATUS_CHANGED"
+  | "SEARCHED"
+  | "ELIGIBILITY_CHECKED"
+  | "DOCUMENT_GENERATED"
+  | "PRINT_ATTEMPTED"
+  | "DISPATCHED";
 
 export interface Shipment {
   id: string;
@@ -180,6 +188,15 @@ export interface Document {
 
 export interface DocumentDetails extends Document {
   containerIds: string[];
+}
+
+export interface DispatchRecord {
+  id: string;
+  documentId: string;
+  batchId: string;
+  operatorId: string | null;
+  dispatchedAt: string;
+  createdAt: string;
 }
 
 export interface DocumentContainer {

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { addShipmentToContainer, autoAssignShipment, closeContainer, createContainer, removeContainerItem } from "../modules/containers/manageContainers.js";
 import { repository } from "../repositories/repository.js";
 import { AppError } from "../shared/errors/AppError.js";
+import { getContainerDetails } from "../modules/containers/queryContainers.js";
 
 export const containersRouter = Router();
 
@@ -22,33 +23,10 @@ const closeSchema = z.object({
   sealNumber: z.string().trim().min(1).optional(),
 }).strict();
 
-function containerDetails(data: ReturnType<typeof repository.read>, containerId: string) {
-  const container = data.containers.find((item) => item.id === containerId);
-  if (!container) return undefined;
-  const items = data.containerItems
-    .filter((item) => item.containerId === containerId && item.removedAt === null)
-    .map((item) => ({
-      ...item,
-      shipment: item.shipmentId === null
-        ? null
-        : data.shipments.find((shipment) => shipment.id === item.shipmentId) ?? null,
-      childContainer: item.childContainerId === null
-        ? null
-        : data.containers.find((child) => child.id === item.childContainerId) ?? null,
-    }));
-  return {
-    ...container,
-    items,
-    itemCount: items.length,
-    containerType: data.containerTypes.find((item) => item.id === container.containerTypeId) ?? null,
-    containerModel: data.containerModels.find((item) => item.id === container.containerModelId) ?? null,
-  };
-}
-
 containersRouter.get("/", (_req, res) => {
   const data = repository.read();
   const containers = data.containers
-    .map((container) => containerDetails(data, container.id))
+    .map((container) => getContainerDetails(data, container.id))
     .filter((container) => container !== undefined);
   res.json({ success: true, data: containers });
 });
@@ -61,7 +39,7 @@ containersRouter.post("/", (req, res) => {
   const data = repository.read();
   const container = createContainer(data, parsed.data);
   repository.write(data);
-  res.status(201).json({ success: true, data: containerDetails(data, container.id) });
+  res.status(201).json({ success: true, data: getContainerDetails(data, container.id) });
 });
 
 containersRouter.post("/auto-assign", (req, res) => {
@@ -76,14 +54,14 @@ containersRouter.post("/auto-assign", (req, res) => {
     success: true,
     data: {
       ...assignment,
-      container: containerDetails(data, assignment.container.id),
+      container: getContainerDetails(data, assignment.container.id),
     },
   });
 });
 
 containersRouter.get("/:id", (req, res) => {
   const data = repository.read();
-  const container = containerDetails(data, req.params.id);
+  const container = getContainerDetails(data, req.params.id);
   if (!container) throw new AppError("CONTAINER_NOT_FOUND", "Ёмкость не найдена", 404);
   res.json({ success: true, data: container });
 });
@@ -105,7 +83,7 @@ containersRouter.post("/:id/items", (req, res) => {
     success: true,
     data: {
       item: result.item,
-      container: containerDetails(data, result.container.id),
+      container: getContainerDetails(data, result.container.id),
     },
   });
 });
@@ -125,5 +103,5 @@ containersRouter.post("/:id/close", (req, res) => {
   const data = repository.read();
   const container = closeContainer(data, req.params.id!, parsed.data);
   repository.write(data);
-  res.json({ success: true, data: containerDetails(data, container.id) });
+  res.json({ success: true, data: getContainerDetails(data, container.id) });
 });
