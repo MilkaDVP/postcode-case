@@ -21,6 +21,21 @@ type Doc = DocumentDetails
 type Route = RoutingResolution
 type Job = PrintJob
 
+const labels: Record<string, string> = {
+  OPEN: 'Открыта', CLOSED: 'Закрыта', DRAFT: 'Черновик', READY_TO_CLOSE: 'Готова к закрытию',
+  DOCUMENTED: 'Документы оформлены', DISPATCHED: 'Передано водителю', GENERATED: 'Сформирован',
+  PRINTED: 'Напечатан', PRINT_PENDING: 'Ожидает печати', PRINT_ERROR: 'Ошибка печати',
+  NOT_CREATED: 'Не создан', SUPERSEDED: 'Устарел', VERIFIED: 'Проверено', ASSIGNED: 'В ёмкости',
+  RECEIVED: 'Получено', FOUND: 'Найдено', BLOCKED: 'Заблокировано', NEEDS_REVIEW: 'Требует проверки',
+  CREATED: 'Создание', UPDATED: 'Изменение', STATUS_CHANGED: 'Изменение статуса', SEARCHED: 'Поиск',
+  ELIGIBILITY_CHECKED: 'Проверка допуска', DOCUMENT_GENERATED: 'Формирование документа',
+  PRINT_ATTEMPTED: 'Попытка печати', SUCCESS: 'Успешно', ERROR: 'Ошибка',
+}
+const labelFor = (code: string) => labels[code] ?? code
+type JournalEvent = { id: string; occurredAt: string; description: string | null; eventType: string }
+type ContainerMatch = Container & { documents: Document[]; events: JournalEvent[] }
+type Matches<T> = { items: T[]; total: number }
+
 function useLoad<T>(url: string | null) {
   const [revision, setRevision] = useState(0)
   const [state, setState] = useState<{
@@ -69,21 +84,22 @@ function useAction() {
   return { busy, message, details, setMessage, run }
 }
 
-function SearchResultGroup({
+function SearchResultGroup<T extends { id: string }>({
   title,
   items,
-  empty,
+  total,
   renderItem,
 }: {
   title: string
-  items: Array<Record<string, unknown>>
-  empty: boolean
-  renderItem: (item: Record<string, unknown>) => ReactNode
+  items: T[]
+  total: number
+  renderItem: (item: T) => ReactNode
 }) {
   return (
     <section className="entity-search-group">
-      <h3>{title}</h3>
-      {empty ? <p>Не найдено</p> : (
+      <h3>{title} · {total}</h3>
+      {total > items.length && <p>Показаны первые {items.length}. Уточните фильтры.</p>}
+      {total === 0 ? <p>Не найдено</p> : (
         <ul>
           {items.map((item) => (
             <li key={String(item.id)}>{renderItem(item)}</li>
@@ -125,6 +141,7 @@ function ActionFeedback({ message, details }: { message: string; details: unknow
 
 export function Containers() {
   const [params, setParams] = useSearchParams()
+  const paperwork = params.get('view') === 'documents'
   const shipmentId = params.get('shipment') || ''
   const shipmentBarcode = params.get('barcode') || ''
   const list = useLoad<Container[]>('/containers')
@@ -136,11 +153,22 @@ export function Containers() {
   const [selected, setSelected] = useState<string[]>([])
   const [batch, setBatch] = useState('')
   const [closingContainer, setClosingContainer] = useState<Container | null>(null)
+  const [containerNumber, setContainerNumber] = useState('')
+  const [sealNumber, setSealNumber] = useState('')
   const shipment = shipmentLoad.data
   async function mutate(path: string, init: RequestInit) {
     await request(path, init)
     list.reload()
+    shipmentLoad.reload()
     action.setMessage('Изменения сохранены')
+  }
+  async function autoAssign() {
+    const { container, created } = await request<{ container: Container; created: boolean }>(
+      '/containers/auto-assign', post({ shipmentId }),
+    )
+    list.reload()
+    shipmentLoad.reload()
+    action.setMessage(`Отправление ${shipmentBarcode} вложено в ${created ? 'новую' : 'открытую'} ёмкость ${container.barcode || container.id}. Брутто ${container.grossWeightGrams} г.`)
   }
   async function generate(body: unknown) {
     const doc = await request<Document>('/documents/generate', post(body))
@@ -150,7 +178,8 @@ export function Containers() {
   if (generated) return <DocumentView key={generated} id={generated} />
   return (
     <section className="search-card">
-      <h1>Комплектация ёмкостей</h1>
+      <h1>{paperwork ? 'Оформление документов' : 'Комплектация ёмкостей'}</h1>
+      {paperwork && <Link to="/documents">К журналу документов</Link>}
       {shipmentId && (
         <p className="container-shipment-context" role="status">
           {shipmentLoad.error
@@ -181,9 +210,7 @@ export function Containers() {
           <button
             disabled={action.busy}
             onClick={() =>
-              action.run(() =>
-                mutate('/containers/auto-assign', post({ shipmentId })),
-              )
+              action.run(autoAssign)
             }
           >
             Подобрать и вложить
@@ -201,7 +228,9 @@ export function Containers() {
         details={closingContainer ? null : action.details}
       />
       {list.data?.length === 0 && <p>Ёмкостей пока нет.</p>}
-      {list.data?.map((c) => {
+      {paperwork && !!list.data?.length && !list.data.some(c => ['CLOSED', 'DOCUMENTED'].includes(c.status)) &&
+        <p>Для оформления документов сначала закройте ёмкость.</p>}
+      {list.data?.filter(c => !paperwork || ['CLOSED', 'DOCUMENTED'].includes(c.status)).map((c) => {
         const open = c.status === 'OPEN' || c.status === 'READY_TO_CLOSE'
         const maxWeight = c.containerModel?.maxWeightGrams ?? 0
         const weightPercent = maxWeight > 0
@@ -216,7 +245,7 @@ export function Containers() {
           <article className="operation-panel" key={c.id}>
             <h2>{c.barcode || c.id}</h2>
             <p>
-              {c.status} · {c.originOffice} → {c.directionId} · Брутто{' '}
+              {labelFor(c.status)} · {c.originOffice} → {c.directionId} · Брутто{' '}
               {c.grossWeightGrams} г
             </p>
             <dl className="container-facts">
@@ -280,7 +309,12 @@ export function Containers() {
                 )}
                 <button
                   disabled={action.busy}
-                  onClick={() => setClosingContainer(c)}
+                  onClick={() => {
+                    setContainerNumber(c.containerNumber ?? '')
+                    setSealNumber(c.sealNumber ?? '')
+                    action.setMessage('')
+                    setClosingContainer(c)
+                  }}
                 >
                   Закрыть ёмкость
                 </button>
@@ -363,6 +397,8 @@ export function Containers() {
               <li>Backend дополнительно проверит допуск вложений, направление и совместимость.</li>
             </ul>
             <ActionFeedback message={action.message} details={action.details} />
+            <label>Номер ёмкости <input value={containerNumber} onChange={e => setContainerNumber(e.target.value)} /></label>
+            <label>Номер пломбы <input value={sealNumber} onChange={e => setSealNumber(e.target.value)} /></label>
             <div className="close-dialog-actions">
               <button
                 disabled={
@@ -373,7 +409,10 @@ export function Containers() {
                 }
                 onClick={() =>
                   action.run(async () => {
-                    await mutate('/containers/' + enc(closingContainer.id) + '/close', post({}))
+                    await mutate('/containers/' + enc(closingContainer.id) + '/close', post({
+                      containerNumber: containerNumber.trim() || undefined,
+                      sealNumber: sealNumber.trim() || undefined,
+                    }))
                     setClosingContainer(null)
                   })
                 }
@@ -425,6 +464,7 @@ export function DocumentJournal() {
   return (
     <section className="search-card">
       <h1>Журнал документов и печати</h1>
+      <p><Link to="/containers?view=documents">Оформить документы по закрытым ёмкостям</Link></p>
       <label>
         Поиск по номеру{' '}
         <input
@@ -448,7 +488,7 @@ export function DocumentJournal() {
               {d.documentType === 'FORM_23A' ? 'Форма 23а' : 'Ярлык'} №{' '}
               {d.documentNumber || d.id}
             </Link>{' '}
-            · версия {d.version} · {d.status}
+            · версия {d.version} · {labelFor(d.status)}
           </li>
         ))}
       </ul>
@@ -506,7 +546,7 @@ function DocumentView({ id }: { id: string }) {
         <Link to="/documents">К журналу</Link>
         <h1>Документ № {d.documentNumber}</h1>
         <p>
-          Версия {d.version} · {d.status}
+          Версия {d.version} · {labelFor(d.status)}
         </p>
         {d.status === 'SUPERSEDED' && (
           <div className="document-stale-warning" role="alert">
@@ -566,7 +606,7 @@ function DocumentView({ id }: { id: string }) {
         <ul>
           {jobs.data?.map((j) => (
             <li key={j.id}>
-              № {j.attemptNumber} · {j.attemptedAt} · {j.result}{' '}
+              № {j.attemptNumber} · {new Date(j.attemptedAt).toLocaleString('ru-RU')} · {labelFor(j.result)}{' '}
               {j.errorMessage}
             </li>
           ))}
@@ -611,9 +651,9 @@ export function History() {
   })
   const [entityUrl, setEntityUrl] = useState<string | null>(null)
   const search = useLoad<{
-    shipments: { items: Array<Record<string, unknown>>; total: number }
-    containers: { items: Array<Record<string, unknown>>; total: number }
-    documents: { items: Array<Record<string, unknown>>; total: number }
+    shipments: Matches<Shipment>
+    containers: Matches<ContainerMatch>
+    documents: Matches<Document>
   }>(entityUrl)
   const [validationError, setValidationError] = useState('')
   const entityResult = search.data
@@ -661,6 +701,11 @@ export function History() {
               <option value="BLOCKED">Заблокировано</option>
               <option value="NEEDS_REVIEW">Требует проверки</option>
               <option value="DISPATCHED">Передано</option>
+              <option value="DRAFT">Черновик ёмкости</option>
+              <option value="READY_TO_CLOSE">Готова к закрытию</option>
+              <option value="NOT_CREATED">Документ не создан</option>
+              <option value="PRINT_PENDING">Ожидает печати</option>
+              <option value="PRINT_ERROR">Ошибка печати</option>
               <option value="OPEN">Ёмкость открыта</option>
               <option value="CLOSED">Ёмкость закрыта</option>
               <option value="DOCUMENTED">Есть документ</option>
@@ -677,11 +722,25 @@ export function History() {
         {!entityLoading && !entityError && !entityResult && <p className="entity-search-empty">Укажите фильтр и выполните поиск.</p>}
         {entityResult && (
           <div className="entity-search-results" aria-live="polite">
-            <SearchResultGroup title="Отправления" items={entityResult.shipments.items} empty={entityResult.shipments.total === 0}
-              renderItem={(item) => <><strong>{String(item.barcode)}</strong> · {String(item.status)} · маршрут {String(item.containerDirectionId ?? '—')}</>} />
-            <SearchResultGroup title="Ёмкости" items={entityResult.containers.items} empty={entityResult.containers.total === 0}
-              renderItem={(item) => <><strong>{String(item.barcode ?? item.id)}</strong> · {String(item.status)} · направление {String(item.directionId ?? '—')}</>} />
-            <SearchResultGroup title="Документы" items={entityResult.documents.items} empty={entityResult.documents.total === 0}
+            <SearchResultGroup title="Отправления" items={entityResult.shipments.items} total={entityResult.shipments.total}
+              renderItem={(item) => <><strong>{String(item.barcode)}</strong> · {labelFor(item.status)} · маршрут {String(item.containerDirectionId ?? '—')}</>} />
+            <SearchResultGroup title="Ёмкости" items={entityResult.containers.items} total={entityResult.containers.total}
+              renderItem={(item) => (
+                <details>
+                  <summary>{item.barcode || item.id} · {labelFor(item.status)} · {item.grossWeightGrams} г</summary>
+                  <p>Направление {item.directionId} · Вложений {item.itemCount}</p>
+                  <ul>{item.items.map(entry => <li key={entry.id}>{entry.shipment?.barcode ?? entry.childContainer?.barcode ?? entry.id}</li>)}</ul>
+                  <h4>Связанные документы</h4>
+                  {item.documents.length === 0 && <p>Документы ещё не сформированы.</p>}
+                  <ul>{item.documents.map(doc => <li key={doc.id}><Link to={'/documents?id=' + enc(doc.id)}>
+                    {doc.documentType === 'FORM_23A' ? 'Форма 23а' : 'Ярлык'} № {doc.documentNumber ?? doc.id}
+                  </Link> · {labelFor(doc.status)}</li>)}</ul>
+                  <h4>События обработки</h4>
+                  {item.events.length === 0 && <p>Событий пока нет.</p>}
+                  <ul>{item.events.map(event => <li key={event.id}>{new Date(event.occurredAt).toLocaleString('ru-RU')} · {event.description || labelFor(event.eventType)}</li>)}</ul>
+                </details>
+              )} />
+            <SearchResultGroup title="Документы" items={entityResult.documents.items} total={entityResult.documents.total}
               renderItem={(item) => <Link to={'/documents?id=' + enc(String(item.id))}><strong>{String(item.documentNumber ?? item.id)}</strong></Link>} />
           </div>
         )}
@@ -705,7 +764,7 @@ export function History() {
       <ul>
         {list.data?.map((event) => (
           <li key={event.id}>
-            {event.occurredAt} · {event.description || event.eventType} ·{' '}
+            {new Date(event.occurredAt).toLocaleString('ru-RU')} · {event.description || labelFor(event.eventType)} ·{' '}
             {event.objectType === 'DOCUMENT' ? (
               <Link to={'/documents?id=' + enc(event.objectId)}>
                 {event.objectId}
