@@ -3,6 +3,7 @@
   "title": "Макеты ключевых экранов исходящей почты",
   "files": [
     {"path":"01-operator-workstation.svg","type":"figma-importable-svg","frame":"Operator workstation, 1920x1200","status":"delivered"},
+    {"path":"02-workflow-states.svg","type":"figma-importable-svg","frame":"Eligibility, routing, containers, documents, history and UI states","status":"delivered"},
     {"path":"handoff/ui-spec.md","type":"design-spec","status":"delivered"},
     {"path":"handoff/interaction-map.md","type":"flows-and-frame-checklist","status":"delivered"},
     {"path":"handoff/README.md","type":"scope-and-data-notes","status":"delivered"},
@@ -17,17 +18,17 @@
     "contentsWeightGrams": 85,
     "tareWeightGrams": 300,
     "maxWeightGrams": 10000,
-    "caveat": "B1/B3/B4/B5 lookup, eligibility, routing, and open-container assignment are implemented; container close, documents, printing, and dispatch remain future work."
+    "caveat": "Backend implements lookup, eligibility, routing, container assignment/close, document generation and print attempts. Dispatch to a driver remains outside the current implementation."
   },
   "coverage": {
-    "operator_scan": "hero frame",
-    "shipment_card": "hero frame",
-    "eligibility_and_edit": "ui spec + interaction map; additional frame needed",
-    "container_list_and_contents": "hero frame",
-    "routing_errors_and_container_limits": "interaction map; additional frames needed",
-    "container_close": "interaction map; additional frame needed",
-    "documents_and_preview": "interaction map; additional frame needed",
-    "search_and_history": "hero timeline + interaction map; dedicated frame needed",
-    "loading_empty_success_block_warning_error": "ui spec state definitions"
+    "operator_scan": "01-operator-workstation.svg",
+    "shipment_card": "01-operator-workstation.svg",
+    "eligibility_and_edit": "02-workflow-states.svg",
+    "container_list_and_contents": "01-operator-workstation.svg + 02-workflow-states.svg",
+    "routing_errors_and_container_limits": "02-workflow-states.svg",
+    "container_close": "02-workflow-states.svg",
+    "documents_and_preview": "02-workflow-states.svg + print-templates",
+    "search_and_history": "02-workflow-states.svg",
+    "loading_empty_success_block_warning_error": "02-workflow-states.svg + ui-spec"
   }
 }

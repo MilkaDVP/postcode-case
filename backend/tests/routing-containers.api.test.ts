@@ -3,6 +3,7 @@ import test from "node:test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import type { AddressInfo } from "node:net";
 
 test("routing and container endpoints complete assignment and removal", async () => {
@@ -56,10 +57,50 @@ test("routing and container endpoints complete assignment and removal", async ()
     assert.equal(removalResponse.status, 200);
     const containerResponse = await fetch(`${baseUrl}/containers/container-001`);
     const containerBody = await containerResponse.json() as {
-      data: { itemCount: number; grossWeightGrams: number };
+      data: {
+        itemCount: number;
+        grossWeightGrams: number;
+        containerType: { compatibleMailGroups: string[] } | null;
+        containerModel: { tareWeightGrams: number; maxWeightGrams: number } | null;
+      };
     };
     assert.equal(containerBody.data.itemCount, 1);
     assert.equal(containerBody.data.grossWeightGrams, 385);
+    assert.ok(containerBody.data.containerType);
+    assert.ok(containerBody.data.containerModel);
+    assert.equal(containerBody.data.containerModel.maxWeightGrams, 10000);
+
+    const snapshot = repository.read();
+    const closedContainer = snapshot.containers.find((item) => item.id === "container-001")!;
+    closedContainer.status = "OPEN";
+    closedContainer.closedAt = null;
+    repository.write(snapshot);
+    const database = new DatabaseSync(process.env.DATABASE_FILE!);
+    try {
+      database.prepare("UPDATE containers SET status='CLOSED', closedAt=? WHERE id=?")
+        .run("2026-11-28T13:00:00.000Z", "container-001");
+    } finally {
+      database.close();
+    }
+
+    const generationResponse = await fetch(`${baseUrl}/documents/generate`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ documentType: "CONTAINER_LABEL", containerId: "container-001" }),
+    });
+    assert.equal(generationResponse.status, 200);
+    const generated = await generationResponse.json() as { data: { id: string } };
+    const documentResponse = await fetch(`${baseUrl}/documents/${generated.data.id}`);
+    const documentBody = await documentResponse.json() as { data: { containerIds: string[] } };
+    assert.deepEqual(documentBody.data.containerIds, ["container-001"]);
+    const documentsResponse = await fetch(`${baseUrl}/documents`);
+    const documentsBody = await documentsResponse.json() as {
+      data: Array<{ id: string; containerIds: string[] }>;
+    };
+    assert.deepEqual(
+      documentsBody.data.find((item) => item.id === generated.data.id)?.containerIds,
+      ["container-001"],
+    );
   } finally {
     await new Promise<void>((resolve, reject) =>
       server.close((error) => error ? reject(error) : resolve()));

@@ -482,7 +482,7 @@ export default function ShipmentWorkbench() {
 
       <section className="containers-summary">
         <div><h2>Дальше по сценарию</h2><p>После успешной проверки выберите ёмкость или запустите автоподбор.</p></div>
-        {shipment && eligibility?.eligible && !shipment.activeContainerId && <Link to={'/containers?shipment='+encodeURIComponent(shipment.id)}>Перейти к комплектации</Link>}
+        {shipment && eligibility?.eligible && !shipment.activeContainerId && <Link to={'/containers?shipment='+encodeURIComponent(shipment.id)+'&barcode='+encodeURIComponent(shipment.barcode)}>Перейти к комплектации</Link>}
         <div className="next-step-state">
           <span className={`state-dot ${eligibility?.eligible ? 'state-ready' : ''}`} />
           <span>{eligibility?.eligible ? 'Допуск подтверждён' : 'Ожидает допуска'}</span>

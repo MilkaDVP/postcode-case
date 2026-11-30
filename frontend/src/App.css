@@ -165,6 +165,125 @@
   font-size: 13px;
 }
 
+.container-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin: 14px 0;
+  padding: 14px;
+  background: #f8fafc;
+  border-radius: 9px;
+}
+
+.container-facts div {
+  min-width: 0;
+}
+
+.container-facts dt,
+.container-capacity > span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.container-facts dd {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.container-capacity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0 16px;
+}
+
+.container-capacity-track {
+  height: 9px;
+  flex: 1;
+  overflow: hidden;
+  border-radius: 99px;
+  background: #e8edf2;
+}
+
+.container-capacity-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #25824f;
+  transition: width 160ms ease;
+}
+
+.container-capacity-fill.near-limit {
+  background: #d97706;
+}
+
+.container-constraint {
+  margin: 8px 0 0;
+  color: #8a4b08;
+  font-size: 12px;
+}
+
+.container-shipment-context {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f3f6fa;
+}
+
+.close-dialog-backdrop {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.close-dialog {
+  width: min(520px, 100%);
+  padding: 24px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 18px 60px rgba(15, 23, 42, 0.2);
+}
+
+.close-dialog h2 {
+  margin-top: 0;
+}
+
+.close-dialog li {
+  margin: 10px 0;
+}
+
+.close-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.document-stale-warning {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0;
+  padding: 14px;
+  border: 1px solid #f3c677;
+  border-radius: 9px;
+  background: #fffbeb;
+  color: #744210;
+}
+
+.operation-error-details {
+  margin: 8px 0;
+  padding: 10px 12px 10px 30px;
+  border-radius: 8px;
+  background: #fff1f2;
+  color: #9f1239;
+  font-size: 13px;
+}
+
 .session-badge {
   height: 24px;
   padding: 0 16px;

@@ -1,5 +1,5 @@
 .postal-controls { margin-bottom: 20px; }
-.postal-controls select, .postal-controls button { padding: 8px 12px; font: inherit; }
+.postal-controls select, .postal-controls button, .document-stale-warning button { padding: 8px 12px; font: inherit; }
 .postal-controls button { margin-inline-start: 12px; cursor: pointer; }
 .postal-form { background: white; color: #111; padding: 8mm; border: 1px solid #777; font: 10pt/1.35 Arial, sans-serif; overflow-wrap: anywhere; }
 .postal-form h2 { margin: 3mm 0; font-size: 16pt; }

@@ -1,14 +1,2 @@
-export interface ApiSuccess<T> {
-  success: true;
-  data: T;
-}
-
-export interface ApiError {
-  success: false;
-  error: {
-    code: string;
-    message: string;
-    details?: unknown;
-  };
-}
+export type { ApiSuccess, ApiFailure as ApiError } from "@postcode/contracts";
 

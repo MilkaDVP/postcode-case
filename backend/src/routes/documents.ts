@@ -31,13 +31,19 @@ documentsRouter.get("/",(req,res)=>{
     (!req.query.status || d.status===req.query.status) &&
     (!req.query.containerId || data.documentContainers.some(x=>x.documentId===d.id&&x.containerId===req.query.containerId)) &&
     (!req.query.documentNumber || d.documentNumber===req.query.documentNumber));
-  res.json({success:true,data:docs});
+  res.json({success:true,data:docs.map(doc=>({
+    ...doc,
+    containerIds:data.documentContainers.filter(item=>item.documentId===doc.id).map(item=>item.containerId),
+  }))});
 });
 documentsRouter.get("/:id",(req,res)=>{
   const data=snapshot();
   const doc=data.documents.find(d=>d.id===req.params.id);
   if(!doc) throw new AppError("DOCUMENT_NOT_FOUND","Документ не найден",404);
-  res.json({success:true,data:doc});
+  res.json({success:true,data:{
+    ...doc,
+    containerIds:data.documentContainers.filter(item=>item.documentId===doc.id).map(item=>item.containerId),
+  }});
 });
 documentsRouter.get("/:id/print-attempts",(req,res)=>{
   const data=snapshot();

@@ -1,44 +1,26 @@
 import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiRequestError, request } from './shipments/api'
 import { InvoiceTemplate, LabelTemplate } from './documents/templates'
 import type { InvoiceData, LabelData } from './documents/templates'
+import type {
+  ContainerDetails,
+  Document,
+  DocumentDetails,
+  PrintJob,
+  RoutingResolution,
+  Shipment,
+} from '@postcode/contracts'
 import './documents/print.css'
 
 const enc = encodeURIComponent
 const post = (body: unknown) => ({ method: 'POST', body: JSON.stringify(body) })
-type Container = {
-  id: string
-  barcode: string | null
-  status: string
-  directionId: string
-  originOffice: string
-  grossWeightGrams: number
-  items: { id: string; shipment: { barcode: string } | null }[]
-}
-type Doc = {
-  id: string
-  documentNumber: string | null
-  version: number
-  status: string
-  documentType: string
-  content: string | null
-}
-type Route = {
-  status: string
-  message?: string
-  containerDirectionId?: string
-  invoiceDirectionId?: string
-}
-type Job = {
-  id: string
-  attemptNumber: number
-  attemptedAt: string
-  result: string
-  errorMessage: string | null
-}
+type Container = ContainerDetails
+type Doc = DocumentDetails
+type Route = RoutingResolution
+type Job = PrintJob
 
-function useLoad<T>(url: string) {
+function useLoad<T>(url: string | null) {
   const [revision, setRevision] = useState(0)
   const [state, setState] = useState<{
     url: string
@@ -47,6 +29,7 @@ function useLoad<T>(url: string) {
     error?: string
   }>({ url: '', revision: -1 })
   useEffect(() => {
+    if (!url) return
     const controller = new AbortController()
     request<T>(url, { signal: controller.signal })
       .then((data) => {
@@ -67,44 +50,74 @@ function useLoad<T>(url: string) {
 function useAction() {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
+  const [details, setDetails] = useState<unknown>(null)
   async function run(action: () => Promise<void>) {
     if (busy) return
     setBusy(true)
     setMessage('')
+    setDetails(null)
     try {
       await action()
     } catch (e) {
-      setMessage(
-        e instanceof ApiRequestError &&
-          e.status === 404 &&
-          e.message.includes('/close')
-          ? 'Сервис закрытия B6 ещё не подключён.'
-          : e instanceof Error
-            ? e.message
-            : 'Ошибка операции',
-      )
+      setMessage(e instanceof Error ? e.message : 'Ошибка операции')
+      setDetails(e instanceof ApiRequestError ? e.details : null)
     } finally {
       setBusy(false)
     }
   }
-  return { busy, message, setMessage, run }
+  return { busy, message, details, setMessage, run }
+}
+
+function ActionFeedback({ message, details }: { message: string; details: unknown }) {
+  function collectReasons(value: unknown): string[] {
+    if (Array.isArray(value)) return value.flatMap(collectReasons)
+    if (!value || typeof value !== 'object') return []
+    const record = value as Record<string, unknown>
+    const ownReason = typeof record.message === 'string'
+      ? record.message
+      : typeof record.reason === 'string'
+        ? record.reason
+        : null
+    return [
+      ...(ownReason ? [ownReason] : []),
+      ...collectReasons(record.details),
+      ...collectReasons(record.issues),
+    ]
+  }
+  const reasons = [...new Set(collectReasons(details))]
+  return (
+    <>
+      {message && <p role="status">{message}</p>}
+      {reasons.length > 0 && (
+        <ul className="operation-error-details" role="alert">
+          {reasons.map((reason, index) => <li key={`${index}-${reason}`}>{reason}</li>)}
+        </ul>
+      )}
+    </>
+  )
 }
 
 export function Containers() {
   const [params, setParams] = useSearchParams()
   const shipmentId = params.get('shipment') || ''
+  const shipmentBarcode = params.get('barcode') || ''
   const list = useLoad<Container[]>('/containers')
+  const shipmentLoad = useLoad<Shipment>(
+    shipmentBarcode ? '/shipments/' + enc(shipmentBarcode) : null,
+  )
   const action = useAction()
   const [route, setRoute] = useState<Route | null>(null)
   const [selected, setSelected] = useState<string[]>([])
   const [batch, setBatch] = useState('')
+  const [closingContainer, setClosingContainer] = useState<Container | null>(null)
+  const shipment = shipmentLoad.data
   async function mutate(path: string, init: RequestInit) {
     await request(path, init)
     list.reload()
     action.setMessage('Изменения сохранены')
   }
   async function generate(body: unknown) {
-    const doc = await request<Doc>('/documents/generate', post(body))
+    const doc = await request<Document>('/documents/generate', post(body))
     setParams({ document: doc.id })
   }
   const generated = params.get('document')
@@ -112,6 +125,15 @@ export function Containers() {
   return (
     <section className="search-card">
       <h1>Комплектация ёмкостей</h1>
+      {shipmentId && (
+        <p className="container-shipment-context" role="status">
+          {shipmentLoad.error
+            ? `Не удалось загрузить отправление: ${shipmentLoad.error}`
+            : shipment
+              ? `Отправление ${shipment.barcode} · ${shipment.weightGrams.toLocaleString('ru-RU')} г · маршрут ${shipment.containerDirectionId ?? 'не определён'}`
+              : 'Загружаем данные отправления…'}
+        </p>
+      )}
       {shipmentId && (
         <p>
           Отправление {shipmentId}　
@@ -148,12 +170,22 @@ export function Containers() {
           {route.invoiceDirectionId || '—'} · {route.message || route.status}
         </p>
       )}
-      <p role="status">
-        {action.message || list.error || (!list.data ? 'Загрузка…' : '')}
-      </p>
+      <ActionFeedback
+        message={closingContainer ? '' : action.message || list.error || (!list.data ? 'Загрузка…' : '')}
+        details={closingContainer ? null : action.details}
+      />
       {list.data?.length === 0 && <p>Ёмкостей пока нет.</p>}
       {list.data?.map((c) => {
         const open = c.status === 'OPEN' || c.status === 'READY_TO_CLOSE'
+        const maxWeight = c.containerModel?.maxWeightGrams ?? 0
+        const weightPercent = maxWeight > 0
+          ? Math.min(100, Math.round((c.grossWeightGrams / maxWeight) * 100))
+          : 0
+        const assignmentIssue = shipment
+          ? getAssignmentIssue(c, shipment)
+          : shipmentId
+            ? 'Дождитесь загрузки отправления и повторите выбор.'
+            : 'Сначала найдите отправление.'
         return (
           <article className="operation-panel" key={c.id}>
             <h2>{c.barcode || c.id}</h2>
@@ -161,6 +193,22 @@ export function Containers() {
               {c.status} · {c.originOffice} → {c.directionId} · Брутто{' '}
               {c.grossWeightGrams} г
             </p>
+            <dl className="container-facts">
+              <div><dt>Тип / модель</dt><dd>{c.containerType?.name ?? c.containerTypeId} · {c.containerModel?.name ?? c.containerModelId}</dd></div>
+              <div><dt>Масса тары</dt><dd>{c.tareWeightGrams.toLocaleString('ru-RU')} г</dd></div>
+              <div><dt>Масса вложений</dt><dd>{c.contentsWeightGrams.toLocaleString('ru-RU')} г</dd></div>
+              <div><dt>Предел брутто</dt><dd>{maxWeight ? `${maxWeight.toLocaleString('ru-RU')} г` : 'Не задан'}</dd></div>
+              <div><dt>Вложений</dt><dd>{c.itemCount}</dd></div>
+            </dl>
+            <div className="container-capacity" aria-label="Заполнение по массе">
+              <div className="container-capacity-track">
+                <span
+                  className={weightPercent >= 90 ? 'container-capacity-fill near-limit' : 'container-capacity-fill'}
+                  style={{ width: `${weightPercent}%` }}
+                />
+              </div>
+              <span>{maxWeight ? `${weightPercent}% от предельной массы` : 'Лимит массы не загружен'}</span>
+            </div>
             <ul>
               {c.items.map((i) => (
                 <li key={i.id}>
@@ -186,27 +234,27 @@ export function Containers() {
             {open ? (
               <>
                 {shipmentId && (
-                  <button
-                    disabled={action.busy}
-                    onClick={() =>
-                      action.run(() =>
-                        mutate(
-                          '/containers/' + enc(c.id) + '/items',
-                          post({ shipmentId }),
-                        ),
-                      )
-                    }
-                  >
-                    Вложить сюда
-                  </button>
+                  <>
+                    <button
+                      disabled={action.busy || Boolean(assignmentIssue)}
+                      title={assignmentIssue || undefined}
+                      onClick={() =>
+                        action.run(() =>
+                          mutate(
+                            '/containers/' + enc(c.id) + '/items',
+                            post({ shipmentId }),
+                          ),
+                        )
+                      }
+                    >
+                      Вложить сюда
+                    </button>
+                    {assignmentIssue && <p className="container-constraint" role="note">{assignmentIssue}</p>}
+                  </>
                 )}
                 <button
                   disabled={action.busy}
-                  onClick={() =>
-                    action.run(() =>
-                      mutate('/containers/' + enc(c.id) + '/close', post({})),
-                    )
-                  }
+                  onClick={() => setClosingContainer(c)}
                 >
                   Закрыть ёмкость
                 </button>
@@ -273,8 +321,71 @@ export function Containers() {
           </button>
         </form>
       )}
+      {closingContainer && (
+        <div className="close-dialog-backdrop">
+          <section className="close-dialog" role="dialog" aria-modal="true" aria-labelledby="close-dialog-title">
+            <h2 id="close-dialog-title">Проверка перед закрытием</h2>
+            <p>{closingContainer.barcode || closingContainer.id} · {closingContainer.itemCount} вложений</p>
+            <ul>
+              <li>{closingContainer.itemCount > 0 ? 'Ёмкость не пуста' : 'Нельзя закрыть пустую ёмкость'}</li>
+              <li>
+                Масса брутто: {closingContainer.grossWeightGrams.toLocaleString('ru-RU')} г
+                {closingContainer.containerModel
+                  ? ` из ${closingContainer.containerModel.maxWeightGrams.toLocaleString('ru-RU')} г`
+                  : ' · модель не найдена'}
+              </li>
+              <li>Backend дополнительно проверит допуск вложений, направление и совместимость.</li>
+            </ul>
+            <ActionFeedback message={action.message} details={action.details} />
+            <div className="close-dialog-actions">
+              <button
+                disabled={
+                  action.busy
+                  || closingContainer.itemCount === 0
+                  || !closingContainer.containerModel
+                  || closingContainer.grossWeightGrams > closingContainer.containerModel.maxWeightGrams
+                }
+                onClick={() =>
+                  action.run(async () => {
+                    await mutate('/containers/' + enc(closingContainer.id) + '/close', post({}))
+                    setClosingContainer(null)
+                  })
+                }
+              >
+                Подтвердить закрытие
+              </button>
+              <button disabled={action.busy} onClick={() => setClosingContainer(null)}>Отмена</button>
+            </div>
+          </section>
+        </div>
+      )}
     </section>
   )
+}
+
+function getAssignmentIssue(container: Container, shipment: Shipment): string | null {
+  if (shipment.eligibilityStatus !== 'ELIGIBLE') {
+    return `Проверка допуска не пройдена: ${shipment.eligibilityStatus}.`
+  }
+  if (container.status !== 'OPEN') return 'Добавлять отправления можно только в открытую ёмкость.'
+  if (shipment.activeContainerId) return `Отправление уже включено в ёмкость ${shipment.activeContainerId}.`
+  if (container.originOffice !== shipment.originOffice) return 'Ёмкость относится к другому ОПС.'
+  if (!shipment.containerDirectionId || container.directionId !== shipment.containerDirectionId) {
+    return 'Направление ёмкости не совпадает с рассчитанным маршрутом.'
+  }
+  if (!container.containerType || !container.containerModel) return 'Не загружены ограничения типа или модели ёмкости.'
+  const type = container.containerType
+  if (type.compatibleMailGroups.length
+    && (!shipment.mailGroup || !type.compatibleMailGroups.includes(shipment.mailGroup))) {
+    return `Тип ёмкости несовместим с группой ${shipment.mailGroup ?? 'отправления'}.`
+  }
+  if (type.compatibleMailTypes.length && !type.compatibleMailTypes.includes(shipment.mailType)) {
+    return `Тип ёмкости несовместим с видом ${shipment.mailType}.`
+  }
+  if (container.grossWeightGrams + shipment.weightGrams > container.containerModel.maxWeightGrams) {
+    return 'Добавление превысит предельную массу этой ёмкости.'
+  }
+  return null
 }
 
 export function DocumentJournal() {
@@ -329,6 +440,7 @@ function readSnapshot(content: string | null) {
 }
 
 function DocumentView({ id }: { id: string }) {
+  const navigate = useNavigate()
   const doc = useLoad<Doc>('/documents/' + enc(id))
   const jobs = useLoad<Job[]>('/documents/' + enc(id) + '/print-attempts')
   const action = useAction()
@@ -336,11 +448,22 @@ function DocumentView({ id }: { id: string }) {
   const [reason, setReason] = useState('')
   const d = doc.data
   if (!d) return <p role="status">{doc.error || 'Загрузка документа…'}</p>
-  const content = readSnapshot(d.content)
-  const label = d.documentType === 'CONTAINER_LABEL'
+  const currentDocument = d
+  const content = readSnapshot(currentDocument.content)
+  const label = currentDocument.documentType === 'CONTAINER_LABEL'
   const printable = label
     ? typeof content?.barcode === 'string'
     : Array.isArray(content?.containers)
+  const canRegenerate = label
+    ? Boolean(currentDocument.containerId)
+    : Boolean(currentDocument.batchId && currentDocument.containerIds.length)
+  async function regenerate() {
+    const body = label
+      ? { documentType: 'CONTAINER_LABEL', containerId: currentDocument.containerId }
+      : { documentType: 'FORM_23A', batchId: currentDocument.batchId, containerIds: currentDocument.containerIds }
+    const next = await request<Document>('/documents/generate', post(body))
+    navigate('/documents?id=' + enc(next.id))
+  }
   async function record(result: 'SUCCESS' | 'ERROR') {
     await request(
       '/documents/' + enc(id) + '/print-attempts',
@@ -359,6 +482,17 @@ function DocumentView({ id }: { id: string }) {
         <p>
           Версия {d.version} · {d.status}
         </p>
+        {d.status === 'SUPERSEDED' && (
+          <div className="document-stale-warning" role="alert">
+            <strong>Эта версия устарела.</strong>
+            <span>Сформируйте новую версию из текущих данных ёмкости или партии.</span>
+            {canRegenerate && (
+              <button disabled={action.busy} onClick={() => action.run(regenerate)}>
+                Сформировать актуальную версию
+              </button>
+            )}
+          </div>
+        )}
         {printable && d.status !== 'SUPERSEDED' && !pending && (
           <button
             onClick={() => {
@@ -391,7 +525,7 @@ function DocumentView({ id }: { id: string }) {
             <button onClick={() => setPending(false)}>Отмена</button>
           </fieldset>
         )}
-        <p role="status">{action.message || jobs.error}</p>
+        <ActionFeedback message={action.message || jobs.error || ''} details={action.details} />
         <h2>История печати</h2>
         {jobs.data?.length === 0 && <p>Попыток пока нет.</p>}
         <ul>

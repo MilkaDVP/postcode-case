@@ -36,7 +36,13 @@ function containerDetails(data: ReturnType<typeof repository.read>, containerId:
         ? null
         : data.containers.find((child) => child.id === item.childContainerId) ?? null,
     }));
-  return { ...container, items, itemCount: items.length };
+  return {
+    ...container,
+    items,
+    itemCount: items.length,
+    containerType: data.containerTypes.find((item) => item.id === container.containerTypeId) ?? null,
+    containerModel: data.containerModels.find((item) => item.id === container.containerModelId) ?? null,
+  };
 }
 
 containersRouter.get("/", (_req, res) => {

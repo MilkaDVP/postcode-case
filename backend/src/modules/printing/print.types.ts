@@ -1,8 +1,2 @@
-import type { PrintResult } from "../../shared/types/common.types.js";
-
-export interface RegisterPrintAttemptRequest {
-  result: PrintResult;
-  errorMessage?: string | null;
-  operatorId?: string | null;
-}
+export type { RegisterPrintAttemptRequest } from "@postcode/contracts";
 

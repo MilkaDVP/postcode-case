@@ -10,6 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@postcode/contracts": "file:../shared",
     "jsbarcode": "^3.12.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

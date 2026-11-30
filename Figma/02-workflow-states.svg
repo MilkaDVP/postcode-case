@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1510" viewBox="0 0 1920 1510">
+  <defs>
+    <style>
+      .bg{fill:#eef2f6}.frame{fill:#fff;stroke:#dbe2ea;stroke-width:2}.nav{fill:#152b43}.red{fill:#e31d3b}.green{fill:#e7f6ed}.amber{fill:#fff5df}.error{fill:#fff0f1}.blue{fill:#edf3ff}.line{stroke:#dce3eb;stroke-width:2}.ink{fill:#182635;font-family:Arial,sans-serif}.muted{fill:#718096;font-family:Arial,sans-serif}.white{fill:#fff;font-family:Arial,sans-serif}.bold{font-weight:700}.small{font-size:14px}.body{font-size:17px}.title{font-size:23px;font-weight:700}.cap{font-size:12px;font-weight:700;letter-spacing:1px}.btn{fill:#e31d3b}.btn2{fill:#fff;stroke:#cbd5df;stroke-width:2}.pill{fill:#f1f4f8}
+    </style>
+  </defs>
+  <rect class="bg" width="1920" height="1510"/>
+  <text x="52" y="46" class="ink title">PostCode · состояния рабочего процесса</text>
+  <text x="52" y="72" class="muted small">Дополнительные Figma-ready фреймы · данные и идентификаторы синтетические</text>
+
+  <!-- Shipment review and edit -->
+  <g transform="translate(40 100)">
+    <rect class="frame" width="900" height="420" rx="14"/>
+    <rect class="nav" width="74" height="420" rx="14"/>
+    <text x="22" y="42" class="white title">П</text>
+    <text x="17" y="104" class="white small">Поиск</text><text x="17" y="153" class="white small">Ёмкости</text>
+    <text x="104" y="42" class="ink title">02 · Карточка / требуется проверка</text>
+    <text x="104" y="72" class="muted small">ОПС 620000 · Синтетические данные</text>
+    <rect x="104" y="92" width="748" height="54" rx="8" class="pill"/>
+    <text x="122" y="125" class="ink body bold">80001234567891</text><rect x="650" y="106" width="182" height="28" rx="14" class="amber"/>
+    <text x="670" y="125" class="ink small bold">ТРЕБУЕТ ПРОВЕРКИ</text>
+    <text x="110" y="176" class="muted cap">ДАННЫЕ ОТПРАВЛЕНИЯ</text>
+    <text x="110" y="207" class="ink small">Возврат · Посылка · 1 250 г</text><text x="490" y="207" class="ink small">Индекс: 620000 · ОПС назначения</text>
+    <rect x="104" y="225" width="748" height="74" rx="8" class="amber"/>
+    <text x="122" y="252" class="ink small bold">Не найдена последняя операция</text>
+    <text x="122" y="277" class="muted small">Проверьте операцию возврата и укажите причину перед обработкой.</text>
+    <text x="110" y="330" class="ink small bold">Причина возврата</text><rect x="275" y="309" width="360" height="40" rx="6" class="btn2"/>
+    <text x="291" y="335" class="muted small">Выберите / введите причину</text>
+    <rect x="650" y="309" width="128" height="40" rx="7" class="btn"/><text x="675" y="335" class="white small bold">Сохранить</text>
+    <text x="110" y="385" class="muted small">После сохранения допуск и маршрут рассчитываются повторно.</text>
+  </g>
+
+  <!-- Routing exceptions -->
+  <g transform="translate(980 100)">
+    <rect class="frame" width="900" height="420" rx="14"/>
+    <rect class="nav" width="74" height="420" rx="14"/>
+    <text x="22" y="42" class="white title">П</text>
+    <text x="104" y="42" class="ink title">03 · Ошибки маршрутизации</text>
+    <text x="104" y="72" class="muted small">Система не назначает направление без однозначного правила</text>
+    <rect x="104" y="96" width="360" height="250" rx="10" class="error"/>
+    <text x="126" y="128" class="ink body bold">Маршрут не найден</text>
+    <text x="126" y="162" class="muted small">Для указанных параметров нет</text><text x="126" y="184" class="muted small">совпадающего плана направлений.</text>
+    <text x="126" y="225" class="ink small bold">Проверьте:</text><text x="126" y="250" class="muted small">• ОПС и индекс назначения</text><text x="126" y="275" class="muted small">• вид, разряд и способ пересылки</text>
+    <rect x="490" y="96" width="362" height="250" rx="10" class="amber"/>
+    <text x="512" y="128" class="ink body bold">Найдено несколько правил</text>
+    <text x="512" y="162" class="muted small">Автоматическое назначение остановлено.</text>
+    <rect x="512" y="183" width="316" height="36" rx="5" class="frame"/><text x="528" y="207" class="ink small">route-002 · 108979 / 108970</text>
+    <rect x="512" y="228" width="316" height="36" rx="5" class="frame"/><text x="528" y="252" class="ink small">route-003 · 108980 / 108970</text>
+    <rect x="512" y="282" width="190" height="40" rx="7" class="btn2"/><text x="533" y="308" class="ink small bold">Передать на проверку</text>
+    <text x="104" y="383" class="muted small">Оба направления показываются отдельно; неоднозначность требует решения оператора.</text>
+  </g>
+
+  <!-- Container limit and close -->
+  <g transform="translate(40 555)">
+    <rect class="frame" width="900" height="420" rx="14"/>
+    <rect class="nav" width="74" height="420" rx="14"/>
+    <text x="22" y="42" class="white title">П</text>
+    <text x="104" y="42" class="ink title">04 · Ёмкость / контроль массы</text>
+    <text x="104" y="72" class="muted small">CNT-DEMO-001 · ОПС 620000 → DEMO-DIRECTION-01</text>
+    <rect x="104" y="96" width="748" height="64" rx="8" class="pill"/>
+    <text x="122" y="123" class="ink small bold">Мешок · DEMO-BAG-SMALL · тара 300 г</text><text x="122" y="146" class="muted small">2 вложения · допустимые группы: PO</text>
+    <text x="104" y="192" class="ink small bold">Брутто 9 850 г / 10 000 г</text><text x="735" y="192" class="muted small">98,5%</text>
+    <rect x="104" y="205" width="748" height="14" rx="7" class="pill"/><rect x="104" y="205" width="738" height="14" rx="7" fill="#d97706"/>
+    <text x="104" y="253" class="muted small">Состав: 80001234567890 · 80001234567893</text>
+    <rect x="104" y="270" width="748" height="54" rx="8" class="error"/>
+    <text x="122" y="294" class="ink small bold">Добавление заблокировано: превышение предельной массы</text>
+    <text x="122" y="314" class="muted small">Остаток 150 г · отправление весит 250 г</text>
+    <rect x="104" y="345" width="220" height="42" rx="7" class="btn2"/><text x="127" y="372" class="ink small bold">Проверить закрытие</text>
+    <rect x="344" y="345" width="220" height="42" rx="7" class="btn"/><text x="370" y="372" class="white small bold">Закрыть ёмкость</text>
+    <text x="595" y="370" class="muted small">Проверка состава · допуска · маршрута</text>
+  </g>
+
+  <!-- Documents -->
+  <g transform="translate(980 555)">
+    <rect class="frame" width="900" height="420" rx="14"/>
+    <rect class="nav" width="74" height="420" rx="14"/>
+    <text x="22" y="42" class="white title">П</text>
+    <text x="104" y="42" class="ink title">05 · Документы и печать</text>
+    <text x="104" y="72" class="muted small">Ярлык ёмкости · Форма 23а · версии и попытки печати</text>
+    <rect x="104" y="96" width="330" height="56" rx="8" class="green"/>
+    <text x="122" y="121" class="ink small bold">Ярлык № 9900000000000001</text><text x="122" y="141" class="muted small">Версия 2 · Сформирован</text>
+    <rect x="104" y="164" width="330" height="56" rx="8" class="error"/>
+    <text x="122" y="189" class="ink small bold">Форма 23а · партия BATCH-17</text><text x="122" y="209" class="muted small">Версия 1 · Ошибка печати</text>
+    <text x="104" y="250" class="ink small bold">Попытки печати</text>
+    <text x="104" y="278" class="muted small">#1 · Ошибка · «Нет бумаги»</text><text x="104" y="302" class="muted small">#2 · Ожидает повторной печати</text>
+    <rect x="104" y="330" width="190" height="42" rx="7" class="btn"/><text x="131" y="357" class="white small bold">Печать повторно</text>
+    <rect x="470" y="96" width="382" height="276" rx="4" fill="#fafafa" stroke="#dce3eb" stroke-width="2"/>
+    <text x="494" y="130" class="ink body bold">Накладная № 9900000000000002</text>
+    <text x="494" y="165" class="muted small">ОПС 620000 → 108970 · способ пересылки</text>
+    <line x1="494" y1="183" x2="828" y2="183" class="line"/>
+    <text x="494" y="210" class="ink small bold">Ёмкость</text><text x="674" y="210" class="ink small bold">Направление</text><text x="780" y="210" class="ink small bold">Масса</text>
+    <line x1="494" y1="222" x2="828" y2="222" class="line"/>
+    <text x="494" y="250" class="muted small">CNT-DEMO-001</text><text x="674" y="250" class="muted small">108979</text><text x="780" y="250" class="muted small">385 г</text>
+    <text x="494" y="324" class="muted small">Демонстрационный образец · синтетические данные</text>
+  </g>
+
+  <!-- Search and audit -->
+  <g transform="translate(40 1010)">
+    <rect class="frame" width="900" height="420" rx="14"/>
+    <rect class="nav" width="74" height="420" rx="14"/>
+    <text x="22" y="42" class="white title">П</text>
+    <text x="104" y="42" class="ink title">06 · Поиск и история</text>
+    <text x="104" y="72" class="muted small">Отправление · ёмкость · документ · событие</text>
+    <rect x="104" y="96" width="748" height="44" rx="7" class="btn2"/>
+    <text x="122" y="124" class="muted small">ШИ / ID ёмкости / номер документа</text>
+    <rect x="104" y="159" width="160" height="30" rx="15" class="blue"/><text x="124" y="179" class="ink small">Дата: сегодня</text>
+    <rect x="278" y="159" width="190" height="30" rx="15" class="blue"/><text x="298" y="179" class="ink small">Направление: любое</text>
+    <rect x="482" y="159" width="160" height="30" rx="15" class="blue"/><text x="502" y="179" class="ink small">Статус: любой</text>
+    <line x1="104" y1="209" x2="852" y2="209" class="line"/>
+    <text x="104" y="239" class="ink small bold">08:42 · Отправление включено в ёмкость</text><text x="104" y="261" class="muted small">80001234567893 → CNT-DEMO-001 · 250 г</text>
+    <line x1="104" y1="278" x2="852" y2="278" class="line"/>
+    <text x="104" y="309" class="ink small bold">09:03 · Ёмкость закрыта</text><text x="104" y="331" class="muted small">CNT-DEMO-001 · брутто 635 г</text>
+    <line x1="104" y1="348" x2="852" y2="348" class="line"/>
+    <text x="104" y="379" class="ink small bold">09:07 · Сформирован ярлык · версия 1</text>
+  </g>
+
+  <!-- Status states -->
+  <g transform="translate(980 1010)">
+    <rect class="frame" width="900" height="420" rx="14"/>
+    <rect class="nav" width="74" height="420" rx="14"/>
+    <text x="22" y="42" class="white title">П</text>
+    <text x="104" y="42" class="ink title">07 · Состояния интерфейса</text>
+    <text x="104" y="72" class="muted small">Единые сообщения для загрузки, успеха, блокировки и ошибок</text>
+    <rect x="104" y="98" width="748" height="55" rx="8" class="blue"/>
+    <text x="124" y="131" class="ink small bold">Загрузка · Ищем отправление…</text>
+    <rect x="104" y="168" width="748" height="55" rx="8" class="green"/>
+    <text x="124" y="201" class="ink small bold">Успех · Отправление добавлено в CNT-DEMO-001</text>
+    <rect x="104" y="238" width="748" height="55" rx="8" class="amber"/>
+    <text x="124" y="271" class="ink small bold">Предупреждение · Маршрут требует проверки оператором</text>
+    <rect x="104" y="308" width="748" height="55" rx="8" class="error"/>
+    <text x="124" y="341" class="ink small bold">Ошибка · Не удалось сохранить. Данные формы сохранены.</text>
+    <text x="104" y="394" class="muted small">Каждое сообщение описывает причину и следующий безопасный шаг.</text>
+  </g>
+</svg>
