@@ -3,7 +3,7 @@ from html import escape
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BG, INK, MUTED, GREEN, BORDER = "#edf3f1", "#173641", "#526b70", "#126963", "#ccdcd9"
+BG, INK, MUTED, GREEN, BORDER = "#f7f8f8", "#173641", "#52605f", "#126963", "#e3e7e6"
 
 
 def rect(x, y, w, h, fill, radius=0, stroke="none"):
@@ -35,7 +35,9 @@ def note(x, y, title, description, width, error=False):
 def frame(x, y, title, active, body):
     tabs = []
     for i, tab in enumerate(("Обработка", "Ёмкости", "Документы", "История")):
-        tabs.append(button(22 + i * 126, 65, tab, 116, tab == active))
+        left = 22 + i * 126
+        tabs.append(rect(left, 65, 116, 38, "#e0ebe7" if tab == active else "#f0f2f1", 8)
+                    + text(left + 12, 90, tab, 14, "#145951" if tab == active else "#334443", 650))
     return (f'<g id="{active}-{y}-{x}" transform="translate({x} {y})">'
             + rect(0, 0, 720, 478, BG, 12, BORDER) + rect(1, 1, 718, 50, "#ffffff", 10)
             + text(22, 32, "PostCode · Исходящая почта", 17, INK, 700)
@@ -98,7 +100,7 @@ history = (field(42, 200, "ШИ", "80001234567893", 300)
            + text(42, 369, "Накладная ф.23а · Версия 1 · Напечатан", 15, GREEN, 650))
 fix = (note(42, 182, "Требуется проверка", "Для возврата необходимо указать причину.", 624, True)
        + field(42, 287, "Причина возврата", "Адресат отсутствует", 622)
-       + button(42, 367, "Сохранить изменения", 193))
+       + button(42, 367, "Сохранить и проверить", 203))
 routing = (text(42, 207, "IN261116000017 · Досыл", 19, INK, 700)
            + button(42, 226, "Проверить направление", 207, False)
            + note(42, 289, "Подходящее правило маршрутизации не найдено",

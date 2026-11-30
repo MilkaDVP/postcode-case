@@ -3,8 +3,8 @@
 ## Frame and visual system
 
 - Frames: editable SVG groups for desktop. The application uses horizontal navigation at narrow widths.
-- Shell: 68 px header, 76 px navigation rail, 4-step progress, responsive processing area and separate screens for packing, documents and history.
-- Colors: teal `#126963` for primary actions; navy `#173641` for navigation; green for confirmed success; amber for attention/warning; red-tinted callouts for blocking/error. Never use color without a text label/icon.
+- Shell: 68 px header, navigation rail with labeled outline icons, 4-step progress, responsive processing area and separate screens for packing, documents and history.
+- Colors: teal `#126963` for primary actions; light sidebar `#f0f2f1` and active item `#e0ebe7`; green for confirmed success; amber for attention/warning; red-tinted callouts for blocking/error. Never use color without a text label/icon.
 - Type: Inter with Arial fallback. Primary body 13–15 px, metadata 10–12 px. Keep field labels visible, never placeholder-only.
 - Use synthetic data only; keep the “СИНТЕТИЧЕСКИЕ ДАННЫЕ” badge in demo screenshots.
 

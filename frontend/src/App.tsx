@@ -4,6 +4,13 @@ import DocumentPreview from './documents/Preview'
 import ShipmentWorkbench from './shipments/ShipmentWorkbench'
 import './App.css'
 
+const sections = [
+  { path: '/', label: 'Обработка', icon: 'M8 3H4a1 1 0 0 0-1 1v4m13-5h4a1 1 0 0 1 1 1v4M3 16v4a1 1 0 0 0 1 1h4m13-5v4a1 1 0 0 1-1 1h-4M7 12h10' },
+  { path: '/containers', label: 'Ёмкости', icon: 'M4 7l8-4 8 4v10l-8 4-8-4V7Zm0 0 8 4 8-4m-8 4v10M8 5l8 4' },
+  { path: '/documents', label: 'Документы', icon: 'M6 3h8l4 4v14H6V3Zm8 0v5h4M9 12h6m-6 4h6' },
+  { path: '/history', label: 'История', icon: 'M3 12a9 9 0 1 1 3 6.7M3 7v5h5m4-5v5l3 2' },
+]
+
 function AppShell() {
   return (
     <div className="app-shell">
@@ -27,10 +34,15 @@ function AppShell() {
       </header>
 
       <nav className="navrail" aria-label="Основная навигация">
-        <NavLink to="/" end title="Обработка"><span aria-hidden="true">↗</span><small>Обработка</small></NavLink>
-        <NavLink to="/containers" title="Ёмкости"><span aria-hidden="true">▣</span><small>Ёмкости</small></NavLink>
-        <NavLink to="/documents" title="Документы"><span aria-hidden="true">▤</span><small>Документы</small></NavLink>
-        <NavLink to="/history" title="История"><span aria-hidden="true">◷</span><small>История</small></NavLink>
+        {sections.map(({ path, label, icon }) => (
+          <NavLink to={path} end={path === '/'} key={path}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65"
+              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+              <path d={icon} />
+            </svg>
+            <small>{label}</small>
+          </NavLink>
+        ))}
       </nav>
 
       <main className="workspace">

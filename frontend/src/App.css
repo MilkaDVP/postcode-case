@@ -672,3 +672,54 @@ dialog.close-dialog::backdrop { background: rgb(15 23 42 / 45%); }
     overflow-wrap: normal;
   }
 }
+
+@media screen {
+  :root { --border: #e3e7e6; --muted: #52605f; }
+  .app-shell { background: #f7f8f8; }
+  .topbar { border-bottom: 1px solid var(--border); }
+  .brand > div:last-child, .workspace, .search-card, .operation-panel { min-width: 0; }
+  .brand-mark { flex: 0 0 38px; }
+  .navrail { background: #f0f2f1; padding-inline: 8px; border-inline-end: 1px solid var(--border); }
+  .navrail a { margin: 0; color: #334443; }
+  .navrail a.active { background: #e0ebe7; color: #145951; }
+  .navrail a:hover { background: #e6ece9; }
+  .navrail svg { width: 20px; height: 20px; flex: 0 0 20px; }
+  .navrail small { font-size: 12px; font-weight: 600; overflow-wrap: normal; }
+  .search-card { border-radius: 14px; }
+  .workspace .scan-row { grid-template-columns: minmax(0, 1fr) minmax(164px, auto); }
+  .workspace .scan-row input { width: 100%; min-width: 0; }
+  .workspace button, .workspace .primary-action { max-width: 100%; line-height: 1.3; white-space: normal; }
+  .workspace button { font-family: inherit; }
+  .workspace button:not(.primary-action):not(.button-primary):not(:disabled):hover { filter: brightness(.97); }
+  .operation-panel button:not(.primary-action), .close-dialog button:not(.primary-action),
+  .postal-controls button:not(.primary-action) {
+    min-height: 38px; padding: 8px 12px; border: 1px solid #cdd7d3; border-radius: 8px;
+    background: #fff; color: #273c38; cursor: pointer;
+  }
+  .entity-search-results { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+  .postal-controls button { margin: 4px 8px 4px 0; }
+  .postal-invoice { overflow-x: auto; }
+  .postal-invoice table { min-width: 440px; }
+  .close-dialog input, .close-dialog select { padding: 8px 10px; border: 1px solid #cdd7d3; border-radius: 8px; }
+}
+@media screen and (min-width: 901px) {
+  .navrail { width: 172px; gap: 4px; padding: 18px 12px; }
+  .navrail a { height: 42px; flex-direction: row; justify-content: flex-start; gap: 10px; padding-inline: 12px; }
+  .navrail small { font-size: 13px; }
+  .workspace { margin-inline-start: 172px; }
+}
+@media screen and (min-width: 641px) and (max-width: 900px) {
+  .navrail { width: 90px; }
+  .workspace { margin-inline-start: 90px; }
+  .navrail small { font-size: 11px; }
+}
+@media screen and (max-width: 640px) {
+  .navrail { border-inline-end: 0; border-bottom: 1px solid var(--border); }
+  .navrail a { min-width: 0; height: 50px; }
+  .navrail small { font-size: clamp(10px, 2.8vw, 12px); }
+  .workspace .scan-row { grid-template-columns: minmax(0, 1fr); }
+  .workspace .scan-row button { min-width: 0; }
+  .workspace :is(.shipment-title, .workbench-heading, .eligibility-heading, .edit-heading, .operation-heading) {
+    flex-wrap: wrap; gap: 10px;
+  }
+}
