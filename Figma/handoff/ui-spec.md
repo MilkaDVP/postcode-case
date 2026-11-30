@@ -39,6 +39,6 @@
 - Route → `POST /api/routing/resolve` (implemented, B4).
 - Container list/detail/auto-assign/add/remove/close → `/api/containers...` (implemented, B5–B6). List/detail responses include model tare/max weights and compatibility rules.
 - Documents/list/detail/print attempts → `/api/documents...` (implemented, B7). A superseded document exposes its related containers so the operator can generate a current version.
-- Dispatch → `POST /api/dispatch` (contracted B8, not implemented).
+- Dispatch → `POST /api/dispatch` (implemented locally; no external system export).
 
 Use the API envelope `{ success, data }` / `{ success:false, error:{code,message,details} }`. Frontend display labels can be Russian, but send canonical enum values and `camelCase` fields.
