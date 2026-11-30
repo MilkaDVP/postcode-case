@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiRequestError, request } from './shipments/api'
 import { InvoiceTemplate, LabelTemplate } from './documents/templates'
@@ -66,6 +67,31 @@ function useAction() {
     }
   }
   return { busy, message, details, setMessage, run }
+}
+
+function SearchResultGroup({
+  title,
+  items,
+  empty,
+  renderItem,
+}: {
+  title: string
+  items: Array<Record<string, unknown>>
+  empty: boolean
+  renderItem: (item: Record<string, unknown>) => ReactNode
+}) {
+  return (
+    <section className="entity-search-group">
+      <h3>{title}</h3>
+      {empty ? <p>Не найдено</p> : (
+        <ul>
+          {items.map((item) => (
+            <li key={String(item.id)}>{renderItem(item)}</li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
 }
 
 function ActionFeedback({ message, details }: { message: string; details: unknown }) {
@@ -565,9 +591,109 @@ export function History() {
       description: string | null
     }[]
   >('/history?q=' + enc(query))
+  const [entityQuery, setEntityQuery] = useState({
+    barcode: '',
+    containerId: '',
+    documentNumber: '',
+    directionId: '',
+    status: '',
+    dateFrom: '',
+    dateTo: '',
+  })
+  const [entityUrl, setEntityUrl] = useState<string | null>(null)
+  const [entityResult, setEntityResult] = useState<{
+    shipments: { items: Array<Record<string, unknown>>; total: number }
+    containers: { items: Array<Record<string, unknown>>; total: number }
+    documents: { items: Array<Record<string, unknown>>; total: number }
+  } | null>(null)
+  const [entityLoading, setEntityLoading] = useState(false)
+  const [entityError, setEntityError] = useState('')
+
+  function updateEntityQuery(field: keyof typeof entityQuery, value: string) {
+    setEntityQuery((current) => ({ ...current, [field]: value }))
+  }
+
+  useEffect(() => {
+    if (!entityUrl) return
+    const controller = new AbortController()
+    request<typeof entityResult>(entityUrl, { signal: controller.signal })
+      .then((data) => {
+        if (!controller.signal.aborted) setEntityResult(data)
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) {
+          setEntityError(error instanceof Error ? error.message : 'Не удалось выполнить поиск')
+          setEntityResult(null)
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setEntityLoading(false)
+      })
+    return () => controller.abort()
+  }, [entityUrl])
+
+  function submitEntitySearch(event: FormEvent) {
+    event.preventDefault()
+    const params = new URLSearchParams()
+    Object.entries(entityQuery).forEach(([key, value]) => {
+      if (value.trim()) params.set(key, value.trim())
+    })
+    if (!params.toString()) {
+      setEntityError('Укажите хотя бы один критерий поиска')
+      setEntityResult(null)
+      return
+    }
+    setEntityLoading(true)
+    setEntityError('')
+    setEntityResult(null)
+    setEntityUrl('/search?' + params.toString())
+  }
+
   return (
     <section className="search-card">
       <h1>Журнал действий</h1>
+      <section className="entity-search" aria-labelledby="entity-search-title">
+        <h2 id="entity-search-title">Поиск по отправлениям, ёмкостям и документам</h2>
+        <form className="entity-search-form" onSubmit={submitEntitySearch}>
+          <label>ШИ<input value={entityQuery.barcode} onChange={(e) => updateEntityQuery('barcode', e.target.value)} /></label>
+          <label>Ёмкость<input value={entityQuery.containerId} onChange={(e) => updateEntityQuery('containerId', e.target.value)} /></label>
+          <label>Номер документа<input value={entityQuery.documentNumber} onChange={(e) => updateEntityQuery('documentNumber', e.target.value)} /></label>
+          <label>Направление<input value={entityQuery.directionId} onChange={(e) => updateEntityQuery('directionId', e.target.value)} /></label>
+          <label>Статус
+            <select value={entityQuery.status} onChange={(e) => updateEntityQuery('status', e.target.value)}>
+              <option value="">Все</option>
+              <option value="RECEIVED">Получено</option>
+              <option value="FOUND">Найдено</option>
+              <option value="VERIFIED">Проверено</option>
+              <option value="ASSIGNED">В ёмкости</option>
+              <option value="BLOCKED">Заблокировано</option>
+              <option value="NEEDS_REVIEW">Требует проверки</option>
+              <option value="DISPATCHED">Передано</option>
+              <option value="OPEN">Ёмкость открыта</option>
+              <option value="CLOSED">Ёмкость закрыта</option>
+              <option value="DOCUMENTED">Есть документ</option>
+              <option value="GENERATED">Документ сформирован</option>
+              <option value="PRINTED">Напечатан</option>
+              <option value="SUPERSEDED">Устарел</option>
+            </select>
+          </label>
+          <label>Дата от<input type="date" value={entityQuery.dateFrom} onChange={(e) => updateEntityQuery('dateFrom', e.target.value)} /></label>
+          <label>Дата до<input type="date" value={entityQuery.dateTo} onChange={(e) => updateEntityQuery('dateTo', e.target.value)} /></label>
+          <button type="submit" disabled={entityLoading}>{entityLoading ? 'Ищем…' : 'Найти'}</button>
+        </form>
+        {entityError && <p className="inline-message inline-error" role="alert">{entityError}</p>}
+        {!entityLoading && !entityError && !entityResult && <p className="entity-search-empty">Укажите фильтр и выполните поиск.</p>}
+        {entityResult && (
+          <div className="entity-search-results" aria-live="polite">
+            <SearchResultGroup title="Отправления" items={entityResult.shipments.items} empty={entityResult.shipments.total === 0}
+              renderItem={(item) => <><strong>{String(item.barcode)}</strong> · {String(item.status)} · маршрут {String(item.containerDirectionId ?? '—')}</>} />
+            <SearchResultGroup title="Ёмкости" items={entityResult.containers.items} empty={entityResult.containers.total === 0}
+              renderItem={(item) => <><strong>{String(item.barcode ?? item.id)}</strong> · {String(item.status)} · направление {String(item.directionId ?? '—')}</>} />
+            <SearchResultGroup title="Документы" items={entityResult.documents.items} empty={entityResult.documents.total === 0}
+              renderItem={(item) => <Link to={'/documents?id=' + enc(String(item.id))}><strong>{String(item.documentNumber ?? item.id)}</strong></Link>} />
+          </div>
+        )}
+      </section>
       <label>
         Поиск по объекту, описанию или дате{' '}
         <input

@@ -329,7 +329,7 @@ export default function ShipmentWorkbench() {
         {!shipment && !searchError && busy !== 'search' && (
           <div className="empty-scan">
             <span className="empty-scan-icon" aria-hidden="true">⌕</span>
-            <div><strong>Готово к сканированию</strong><span>Отправление будет найдено в локальной тестовой базе.</span></div>
+            <div><strong>Готово к сканированию</strong><span>Отправление будет найдено через API backend.</span></div>
           </div>
         )}
 
