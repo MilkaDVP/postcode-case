@@ -1,3 +1,4 @@
+import { attributeAudit } from "../modules/audit/attributeAudit.js";
 import { Router } from "express";
 import { z } from "zod";
 import { addShipmentToContainer, autoAssignShipment, closeContainer, createContainer, removeContainerItem, updateContainer } from "../modules/containers/manageContainers.js";
@@ -45,7 +46,9 @@ containersRouter.post("/", (req, res) => {
     throw new AppError("VALIDATION_ERROR", "Некорректные параметры ёмкости", 422, parsed.error.issues);
   }
   const data = repository.read();
+  const auditStart = data.auditLogs.length;
   const container = createContainer(data, parsed.data);
+  attributeAudit(data.auditLogs, auditStart, res.locals.operator);
   repository.write(data);
   res.status(201).json({ success: true, data: getContainerDetails(data, container.id) });
 });
@@ -56,7 +59,9 @@ containersRouter.post("/auto-assign", (req, res) => {
     throw new AppError("VALIDATION_ERROR", "Некорректные параметры распределения", 422, parsed.error.issues);
   }
   const data = repository.read();
-  const assignment = autoAssignShipment(data, parsed.data.shipmentId, parsed.data.operatorId ?? null);
+  const auditStart = data.auditLogs.length;
+  const assignment = autoAssignShipment(data, parsed.data.shipmentId, res.locals.operator.id);
+  attributeAudit(data.auditLogs, auditStart, res.locals.operator);
   repository.write(data);
   res.status(201).json({
     success: true,
@@ -79,8 +84,10 @@ containersRouter.patch("/:id", (req, res) => {
     throw new AppError("VALIDATION_ERROR", "Проверьте реквизиты ёмкости", 422, parsed.error.issues);
   }
   const data = repository.read();
+  const auditStart = data.auditLogs.length;
   const container = updateContainer(data, req.params.id!, parsed.data);
   refreshDocuments(data);
+  attributeAudit(data.auditLogs, auditStart, res.locals.operator);
   repository.write(data);
   res.json({ success: true, data: getContainerDetails(data, container.id) });
 });
@@ -98,12 +105,14 @@ containersRouter.post("/:id/items", (req, res) => {
     throw new AppError("VALIDATION_ERROR", "Некорректные параметры вложения", 422, parsed.error.issues);
   }
   const data = repository.read();
+  const auditStart = data.auditLogs.length;
   const result = addShipmentToContainer(
     data,
     req.params.id!,
     parsed.data.shipmentId,
-    parsed.data.operatorId ?? null,
+    res.locals.operator.id,
   );
+  attributeAudit(data.auditLogs, auditStart, res.locals.operator);
   repository.write(data);
   res.status(201).json({
     success: true,
@@ -116,7 +125,9 @@ containersRouter.post("/:id/items", (req, res) => {
 
 containersRouter.delete("/:id/items/:itemId", (req, res) => {
   const data = repository.read();
+  const auditStart = data.auditLogs.length;
   const item = removeContainerItem(data, req.params.id!, req.params.itemId!);
+  attributeAudit(data.auditLogs, auditStart, res.locals.operator);
   repository.write(data);
   res.json({ success: true, data: item });
 });
@@ -127,7 +138,9 @@ containersRouter.post("/:id/close", (req, res) => {
     throw new AppError("VALIDATION_ERROR", "Некорректные параметры закрытия ёмкости", 422, parsed.error.issues);
   }
   const data = repository.read();
+  const auditStart = data.auditLogs.length;
   const container = closeContainer(data, req.params.id!, parsed.data);
+  attributeAudit(data.auditLogs, auditStart, res.locals.operator);
   repository.write(data);
   res.json({ success: true, data: getContainerDetails(data, container.id) });
 });

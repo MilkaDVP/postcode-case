@@ -1,3 +1,4 @@
+import { attributeAudit } from "../modules/audit/attributeAudit.js";
 import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { Router } from "express";
@@ -168,6 +169,7 @@ shipmentsRouter.get("/:barcode", (req, res) => {
 
 shipmentsRouter.post("/:id/eligibility-check", (req, res) => {
   const data = repository.read();
+  const auditStart = data.auditLogs.length;
   const shipment = data.shipments.find((item) => item.id === req.params.id);
   if (!shipment) {
     throw new AppError("SHIPMENT_NOT_FOUND", "Отправление не найдено", 404);
@@ -196,6 +198,7 @@ shipmentsRouter.post("/:id/eligibility-check", (req, res) => {
     changes: JSON.stringify({ status: result.status, issueCodes: result.issues.map((issue) => issue.code) }),
     description: "Проверена возможность обработки отправления",
   });
+  attributeAudit(data.auditLogs, auditStart, res.locals.operator);
   repository.write(data);
 
   res.json({ success: true, data: result });
@@ -208,6 +211,7 @@ shipmentsRouter.patch("/:id", (req, res) => {
   }
   const input = parsed.data;
   const data = repository.read();
+  const auditStart = data.auditLogs.length;
   const shipment = data.shipments.find((item) => item.id === req.params.id);
   if (!shipment) {
     throw new AppError("SHIPMENT_NOT_FOUND", "Отправление не найдено", 404);
@@ -245,6 +249,7 @@ shipmentsRouter.patch("/:id", (req, res) => {
     changes: JSON.stringify({ fields: Object.keys(input) }),
     description: "Изменены данные отправления",
   });
+  attributeAudit(data.auditLogs, auditStart, res.locals.operator);
   repository.write(data);
   res.json({ success: true, data: shipment });
 });

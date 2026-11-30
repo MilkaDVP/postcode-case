@@ -1,3 +1,4 @@
+import { attributeAudit } from "../modules/audit/attributeAudit.js";
 import { Router } from "express";
 import { z } from "zod";
 import { dispatchBatch } from "../modules/dispatch/dispatchBatch.js";
@@ -32,7 +33,9 @@ dispatchRouter.post("/", (req, res) => {
     throw new AppError("VALIDATION_ERROR", "Некорректные параметры передачи партии", 422, parsed.error.issues);
   }
   const data = repository.read();
-  const dispatch = dispatchBatch(data, parsed.data.documentId, parsed.data.operatorId ?? null);
+  const auditStart = data.auditLogs.length;
+  const dispatch = dispatchBatch(data, parsed.data.documentId, res.locals.operator.id);
+  attributeAudit(data.auditLogs, auditStart, res.locals.operator);
   repository.write(data);
   res.status(201).json({
     success: true,

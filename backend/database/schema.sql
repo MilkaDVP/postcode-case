@@ -241,3 +241,17 @@ CREATE TABLE IF NOT EXISTS container_compatibility (
   sourceOrder INTEGER NOT NULL,
   PRIMARY KEY(categoryCode, containerType)
 );
+
+CREATE TABLE IF NOT EXISTS operators (
+  id TEXT PRIMARY KEY NOT NULL,
+  login TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  passwordHash TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS operator_sessions (
+  tokenHash TEXT PRIMARY KEY NOT NULL,
+  operatorId TEXT NOT NULL REFERENCES operators(id) ON DELETE CASCADE,
+  csrfToken TEXT NOT NULL,
+  expiresAt INTEGER NOT NULL
+);

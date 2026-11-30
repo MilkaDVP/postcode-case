@@ -1,6 +1,8 @@
 import type { AuditEventType } from "../../shared/types/common.types.js";
 
 export interface AuditLog {
+  operatorId?: string | null;
+  operatorName?: string | null;
   id: string;
   eventType: AuditEventType;
   objectType: string;

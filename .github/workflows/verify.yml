@@ -17,7 +17,9 @@ jobs:
         run: |
           curl -fsS --retry 5 --retry-connrefused http://localhost:8080/history | grep -q 'id="root"'
           curl -fsS http://localhost:8080/api/health | jq -e '.data.status == "ok"'
-          curl -fsS http://localhost:8080/api/shipments/80001234567893 | jq -e '.data.id == "shipment-004"'
+          curl -fsS -c /tmp/postcode-cookies -H 'X-Postcode-Intent: 1' -H 'Content-Type: application/json' \
+            -d '{"login":"demo","password":"PostcodeDemo2026!"}' http://localhost:8080/api/auth/login | jq -e '.data.operator.login == "demo"'
+          curl -fsS -b /tmp/postcode-cookies http://localhost:8080/api/shipments/80001234567893 | jq -e '.data.id == "shipment-004"'
       - name: Show service logs on failure
         if: failure()
         run: docker compose logs

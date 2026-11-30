@@ -44,7 +44,7 @@ function contentsLabel(container: Container) {
     (item.childContainer ? 'Вложенная ёмкость' : 'Вид не определён')))]
   return types.join(', ') || 'Пока нет вложений'
 }
-type JournalEvent = { id: string; occurredAt: string; description: string | null; eventType: string }
+type JournalEvent = { operatorName?: string | null; id: string; occurredAt: string; description: string | null; eventType: string }
 type ContainerMatch = Container & { documents: Document[]; events: JournalEvent[] }
 type Matches<T> = { items: T[]; total: number }
 
@@ -605,7 +605,7 @@ function DocumentView({ id }: { id: string }) {
   const historySearch = location.state?.historySearch
   const [params] = useSearchParams()
   const doc = useLoad<Doc>('/documents/' + enc(id))
-  const jobs = useLoad<Job[]>('/documents/' + enc(id) + '/print-attempts')
+  const jobs = useLoad<Array<Job & { operatorName?: string | null }>>('/documents/' + enc(id) + '/print-attempts')
   const action = useAction()
   const [pending, setPending] = useState(false)
   const [reason, setReason] = useState('')
@@ -658,9 +658,21 @@ function DocumentView({ id }: { id: string }) {
             )}
           </div>
         )}
-        {!d.dispatched && !label && d.status !== 'SUPERSEDED' && <p>{d.status === 'PRINTED'
-          ? 'Перед передачей убедитесь, что ярлык каждой ёмкости напечатан.'
-          : 'Напечатайте ярлыки ёмкостей и эту накладную, затем подтвердите результат печати.'}</p>}
+        {!d.dispatched && !label && d.status !== 'SUPERSEDED' && (d.status !== 'PRINTED' || d.pendingLabels.length > 0) && (
+          <section className="dispatch-checklist" aria-label="Что осталось перед передачей">
+            <strong>Что осталось перед передачей</strong>
+            <ul>
+              {d.status !== 'PRINTED' && <li>Распечатайте эту накладную и подтвердите печать.</li>}
+              {d.pendingLabels.map(item => (
+                <li key={item.containerId}>
+                  <Link to={item.documentId ? '/documents?id=' + enc(item.documentId) : '/containers?view=documents'}>
+                    {item.documentId ? 'Открыть ярлык' : 'Сформировать ярлык'} ёмкости {item.barcode}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {printable && !d.dispatched && d.status !== 'SUPERSEDED' && !pending && (
           <button
             className={!pending && d.status !== 'PRINTED' ? 'primary-action' : undefined}
@@ -675,7 +687,7 @@ function DocumentView({ id }: { id: string }) {
         {label && d.status === 'PRINTED' && !d.dispatched && !pending &&
           <Link className="primary-action" to="/containers?view=documents">Оформить накладную</Link>}
         {d.dispatched && <p role="status">Партия передана водителю</p>}
-        {!label && !d.dispatched && d.status === 'PRINTED' && !pending && (
+        {!label && !d.dispatched && d.status === 'PRINTED' && !pending && d.pendingLabels.length === 0 && (
           <button className="primary-action" disabled={action.busy} onClick={() => action.run(async () => {
             await request('/dispatch', post({ documentId: id }))
             doc.reload()
@@ -712,7 +724,7 @@ function DocumentView({ id }: { id: string }) {
           {jobs.data?.map((j) => (
             <li key={j.id}>
               № {j.attemptNumber} · {new Date(j.attemptedAt).toLocaleString('ru-RU')} · {labelFor(j.result)}{' '}
-              {j.errorMessage}
+              {j.operatorName ? ` · ${j.operatorName}` : ''}{j.errorMessage ? ` · ${j.errorMessage}` : ''}
             </li>
           ))}
         </ul>
@@ -746,6 +758,7 @@ export function History() {
       objectType: string
       objectId: string
       eventType: string
+      operatorName?: string | null
       occurredAt: string
       description: string | null
     }[]
@@ -849,7 +862,7 @@ export function History() {
                   </Link></li>)}</ul>
                   <h4>События обработки</h4>
                   {item.events.length === 0 && <p>Событий пока нет.</p>}
-                  <ul>{item.events.map(event => <li key={event.id}>{new Date(event.occurredAt).toLocaleString('ru-RU')} · {event.description || labelFor(event.eventType)}</li>)}</ul>
+                  <ul>{item.events.map(event => <li key={event.id}>{new Date(event.occurredAt).toLocaleString('ru-RU')} · {event.description || labelFor(event.eventType)}{event.operatorName && ` · ${event.operatorName}`}</li>)}</ul>
                 </details>
               )} />
             <SearchResultGroup title="Документы" items={entityResult.documents.items} total={entityResult.documents.total}
@@ -880,7 +893,7 @@ export function History() {
       <ul>
         {list.data?.map((event) => (
           <li key={event.id}>
-            {new Date(event.occurredAt).toLocaleString('ru-RU')} · {event.description || labelFor(event.eventType)} ·{' '}
+            {new Date(event.occurredAt).toLocaleString('ru-RU')} · {event.description || labelFor(event.eventType)}{event.operatorName && ` · ${event.operatorName}`} ·{' '}
             {event.objectType === 'DOCUMENT' ? (
               <Link to={'/documents?id=' + enc(event.objectId)} state={{ historySearch: location.search }}>
                 {event.objectId}

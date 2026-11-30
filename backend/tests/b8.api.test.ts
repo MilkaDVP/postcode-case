@@ -1,3 +1,4 @@
+import { registerOperator } from "./authClient.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import fs from "node:fs";
@@ -31,6 +32,8 @@ test("B8 APIs search linked entities, preserve history, and dispatch a batch", a
   await new Promise<void>((resolve) => server.once("listening", resolve));
   const address = server.address() as AddressInfo;
   const baseUrl = `http://127.0.0.1:${address.port}/api`;
+  const operator = await registerOperator(baseUrl, "api-user", "Тестовый оператор");
+  const fetch = operator.fetch;
   const post = (url: string, body: unknown) => fetch(`${baseUrl}${url}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -56,6 +59,7 @@ test("B8 APIs search linked entities, preserve history, and dispatch a batch", a
     const label = (await labelResponse.json() as { data: { id: string } }).data;
     assert.equal((await post(`/documents/${label.id}/print-attempts`, { result: "SUCCESS" })).status, 201);
 
+    const printer = await registerOperator(baseUrl, "printer", "Тестовый печатник");
     const invoiceResponse = await post("/documents/generate", {
       documentType: "FORM_23A",
       batchId: "api-batch-001",
@@ -63,11 +67,19 @@ test("B8 APIs search linked entities, preserve history, and dispatch a batch", a
     });
     assert.equal(invoiceResponse.status, 200);
     const invoice = (await invoiceResponse.json() as { data: { id: string; documentNumber: string } }).data;
-    assert.equal((await post(`/documents/${invoice.id}/print-attempts`, { result: "SUCCESS" })).status, 201);
+    const printed = await printer.fetch(`${baseUrl}/documents/${invoice.id}/print-attempts`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ result: "SUCCESS", operatorId: operator.operator.id }),
+    });
+    assert.equal(printed.status, 201);
+    assert.equal((await printed.json()).data.printJob.operatorId, printer.operator.id);
+    const job = await fetch(`${baseUrl}/documents/${invoice.id}/print-attempts`);
+    assert.equal((await job.json()).data[0].operatorName, printer.operator.name);
 
     const dispatchResponse = await post("/dispatch", { documentId: invoice.id, operatorId: "operator-api" });
     assert.equal(dispatchResponse.status, 201);
-    const dispatched = await dispatchResponse.json() as { data: { batchId: string; containerIds: string[] } };
+    const dispatched = await dispatchResponse.json() as { data: { batchId: string; containerIds: string[]; operatorId: string } };
+    assert.equal(dispatched.data.operatorId, operator.operator.id);
     assert.equal(dispatched.data.batchId, "api-batch-001");
     assert.deepEqual(dispatched.data.containerIds, [container.id]);
     assert.equal((await post("/dispatch", { documentId: invoice.id })).status, 409);

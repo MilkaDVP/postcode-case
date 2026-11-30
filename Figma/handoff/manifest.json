@@ -15,6 +15,12 @@
       "status": "delivered"
     },
     {
+      "path": "03-operator-access.svg",
+      "type": "figma-importable-svg",
+      "frame": "Operator login and registration",
+      "status": "delivered"
+    },
+    {
       "path": "handoff/ui-spec.md",
       "type": "design-spec",
       "status": "delivered"
@@ -55,6 +61,7 @@
     "container_close": "02-workflow-states.svg",
     "documents_and_preview": "02-workflow-states.svg + print-templates",
     "search_and_history": "02-workflow-states.svg",
-    "loading_empty_success_block_warning_error": "02-workflow-states.svg + ui-spec"
+    "loading_empty_success_block_warning_error": "02-workflow-states.svg + ui-spec",
+    "operator_access": "03-operator-access.svg"
   }
 }

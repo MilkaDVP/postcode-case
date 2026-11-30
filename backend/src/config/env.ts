@@ -10,6 +10,8 @@ function positiveInteger(value: string | undefined, fallback: number): number {
 }
 
 export const env = {
+  secureSessionCookie: process.env.SESSION_COOKIE_SECURE === "1",
+  allowRegistration: process.env.ALLOW_REGISTRATION !== "0",
   port: positiveInteger(process.env.PORT, 3000),
   host: process.env.HOST?.trim() || "127.0.0.1",
   databaseFile: process.env.DATABASE_FILE?.trim() || "./data/runtime/database.sqlite",

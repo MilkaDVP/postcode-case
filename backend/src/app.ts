@@ -1,6 +1,6 @@
 import { repository } from "./repositories/repository.js";
 import express from "express";
-import cors from "cors";
+import { authRouter, requireOperator } from "./routes/auth.js";
 import { healthRouter } from "./routes/health.js";
 import { routingRouter } from "./routes/routing.js";
 import { shipmentsRouter } from "./routes/shipments.js";
@@ -19,10 +19,11 @@ const historyDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
 
 export function createApp() {
   const app = express();
-  app.use(cors());
   app.use(express.json({ limit: "1mb" }));
 
   app.use("/api/health", healthRouter);
+  app.use("/api/auth", authRouter);
+  app.use("/api", requireOperator);
   app.use("/api/routing", routingRouter);
   app.use("/api/shipments", shipmentsRouter);
   app.get("/api/references", (_req, res) => {
@@ -66,6 +67,7 @@ export function createApp() {
           event.objectType,
           event.eventType,
           event.description ?? "",
+          event.operatorName ?? "",
           event.changes ?? "",
         ].some((value) => value.toLowerCase().includes(query))) return false;
         return true;

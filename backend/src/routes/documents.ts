@@ -1,3 +1,5 @@
+import { latestContainerLabel, latestPrintSucceeded } from "../modules/dispatch/dispatchBatch.js";
+import { attributeAudit } from "../modules/audit/attributeAudit.js";
 import type { Document, DocumentDetails } from "@postcode/contracts";
 import type { DatabaseSnapshot } from "../repositories/database.types.js";
 import { Router } from "express";
@@ -23,6 +25,12 @@ function documentDetails(data: DatabaseSnapshot, doc: Document): DocumentDetails
     .map(item => item.containerId);
   return {
     ...doc, containerIds,
+    pendingLabels: containerIds.flatMap(containerId => {
+      const label = latestContainerLabel(data, containerId);
+      if (label?.status === "PRINTED" && latestPrintSucceeded(data, label.id)) return [];
+      const barcode = data.containers.find(container => container.id === containerId)?.barcode ?? containerId;
+      return [{ containerId, barcode, documentId: label?.id ?? null }];
+    }),
     dispatched: data.containers.some(container =>
       container.status === "DISPATCHED" && (container.id === doc.containerId || containerIds.includes(container.id))),
   };
@@ -32,7 +40,9 @@ documentsRouter.post("/generate",(req,res)=>{
   const parsed=generation.safeParse(req.body);
   if(!parsed.success) throw new AppError("VALIDATION_ERROR","Некорректные параметры документа",422,parsed.error.issues);
   const data=snapshot();
+  const auditStart = data.auditLogs.length;
   const doc=generateDocument(data,parsed.data);
+  attributeAudit(data.auditLogs, auditStart, res.locals.operator);
   repository.writeDocuments(data);
   res.json({success:true,data:doc});
 });
@@ -55,13 +65,17 @@ documentsRouter.get("/:id",(req,res)=>{
 documentsRouter.get("/:id/print-attempts",(req,res)=>{
   const data=snapshot();
   if(!data.documents.some(d=>d.id===req.params.id)) throw new AppError("DOCUMENT_NOT_FOUND","Документ не найден",404);
-  res.json({success:true,data:data.printJobs.filter(j=>j.documentId===req.params.id).sort((a,b)=>a.attemptNumber-b.attemptNumber)});
+  res.json({success:true,data:data.printJobs.filter(j=>j.documentId===req.params.id).sort((a,b)=>a.attemptNumber-b.attemptNumber).map(job => ({ ...job,
+    operatorName: repository.operators.getOperatorName(job.operatorId),
+  }))});
 });
 documentsRouter.post("/:id/print-attempts",(req,res)=>{
   const parsed=print.safeParse(req.body);
   if(!parsed.success) throw new AppError("VALIDATION_ERROR","Некорректный результат печати",422,parsed.error.issues);
   const data=snapshot();
-  const result=registerPrint(data,req.params.id!,parsed.data);
+  const auditStart = data.auditLogs.length;
+  const result=registerPrint(data, req.params.id!, { ...parsed.data, operatorId: res.locals.operator.id });
+  attributeAudit(data.auditLogs, auditStart, res.locals.operator);
   repository.writeDocuments(data);
   res.status(201).json({success:true,data:result});
 });

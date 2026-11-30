@@ -206,6 +206,7 @@ export interface Document {
 
 export interface DocumentDetails extends Document {
   dispatched: boolean;
+  pendingLabels: { containerId: string; barcode: string; documentId: string | null }[];
   containerIds: string[];
 }
 

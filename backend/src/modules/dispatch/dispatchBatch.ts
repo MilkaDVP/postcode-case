@@ -18,11 +18,16 @@ function latestDocument(data: DatabaseSnapshot, document: Document): Document {
     .sort((a, b) => b.version - a.version)[0]!;
 }
 
-function latestPrintSucceeded(data: DatabaseSnapshot, documentId: string): boolean {
+export function latestPrintSucceeded(data: DatabaseSnapshot, documentId: string): boolean {
   const latestAttempt = data.printJobs
     .filter((job) => job.documentId === documentId)
     .sort((a, b) => b.attemptNumber - a.attemptNumber)[0];
   return latestAttempt?.result === "SUCCESS";
+}
+
+export function latestContainerLabel(data: DatabaseSnapshot, containerId: string) {
+  return data.documents.filter(doc => doc.documentType === "CONTAINER_LABEL" && doc.containerId === containerId)
+    .sort((a, b) => b.version - a.version)[0];
 }
 
 export function dispatchBatch(
@@ -67,9 +72,7 @@ export function dispatchBatch(
     if (items.length === 0 || items.some((item) => item.shipmentId === null || item.childContainerId !== null)) {
       problems.push({ containerId, reason: "В ёмкости должен быть поддерживаемый состав отправлений" });
     }
-    const label = data.documents
-      .filter((item) => item.documentType === "CONTAINER_LABEL" && item.containerId === containerId)
-      .sort((a, b) => b.version - a.version)[0];
+    const label = latestContainerLabel(data, containerId);
     if (!label || latestDocument(data, label).id !== label.id
       || label.status !== "PRINTED"
     || !latestPrintSucceeded(data, label.id)) {
