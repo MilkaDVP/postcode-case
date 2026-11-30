@@ -92,20 +92,6 @@ function errorText(error: unknown): { message: string; code?: string } {
   return { message: error instanceof Error ? error.message : 'Не удалось выполнить запрос.' }
 }
 
-function AppSteps({ hasShipment }: { hasShipment: boolean }) {
-  return (
-    <div className="process-progress" aria-label="Этапы обработки">
-      <div className={`progress-step ${hasShipment ? 'complete' : 'active'}`}><b>{hasShipment ? '✓' : '1'}</b><span>Сканирование</span></div>
-      <div className="progress-line" />
-      <div className={`progress-step ${hasShipment ? 'active' : ''}`}><b>2</b><span>Проверка</span></div>
-      <div className="progress-line" />
-      <div className="progress-step"><b>3</b><span>Комплектация</span></div>
-      <div className="progress-line" />
-      <div className="progress-step"><b>4</b><span>Документы</span></div>
-    </div>
-  )
-}
-
 export default function ShipmentWorkbench() {
   const [params] = useSearchParams()
   const [barcode, setBarcode] = useState(() => params.get('barcode') ?? '')
@@ -327,8 +313,6 @@ export default function ShipmentWorkbench() {
         </div>
       </div>
 
-      <AppSteps hasShipment={Boolean(shipment)} />
-
       <section className="search-card">
         <div className="workbench-heading">
           <div>
@@ -337,9 +321,15 @@ export default function ShipmentWorkbench() {
         </div>
         <form className="scan-row" onSubmit={findShipment}>
           <label className="barcode-label" htmlFor="shipment-barcode">Штрихкод отправления</label>
+          <BarcodePhoto key={photoRevision} disabled={busy !== null} onBusyChange={setPhotoBusy} onSelect={value => {
+            setBarcode(value)
+            setSearchError(null)
+            barcodeInput.current?.focus()
+          }} />
           <input
             ref={barcodeInput}
             id="shipment-barcode"
+            className="scan-input"
             value={barcode}
             onChange={(event) => setBarcode(event.target.value)}
             placeholder="Введите или отсканируйте штрихкод"
@@ -348,14 +338,8 @@ export default function ShipmentWorkbench() {
             autoFocus
             readOnly={busy !== null || photoBusy}
           />
-          <button type="submit" disabled={busy !== null || photoBusy}>{busy === 'search' ? 'Обрабатываем…' : 'Найти отправление'}</button>
+          <button className="primary-action scan-submit" type="submit" disabled={busy !== null || photoBusy}>{busy === 'search' ? 'Обрабатываем…' : 'Найти отправление'}</button>
         </form>
-
-        <BarcodePhoto key={photoRevision} disabled={busy !== null} onBusyChange={setPhotoBusy} onSelect={value => {
-          setBarcode(value)
-          setSearchError(null)
-          barcodeInput.current?.focus()
-        }} />
         <label className="quick-scan">
           <input type="checkbox" checked={quickScan} disabled={busy !== null || photoBusy} onChange={event => {
             setQuickScan(event.target.checked)

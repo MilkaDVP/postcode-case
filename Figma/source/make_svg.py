@@ -20,6 +20,13 @@ def button(x, y, label, width, primary=True):
             + text(x + 12, y + 25, label, 14, "#ffffff" if primary else GREEN, 650))
 
 
+def photo_icon(x, y):
+    return (rect(x, y, 42, 40, "#ffffff", 8, BORDER)
+            + f'<g transform="translate({x + 9} {y + 8})" fill="none" stroke="{GREEN}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'
+            + '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/>'
+            + '<path d="m3.2 17 4.1-4.1a2 2 0 0 1 2.8 0l2 2 3.2-3.2a2 2 0 0 1 2.8 0l2.7 2.7"/></g>')
+
+
 def field(x, y, label, value, width):
     return (text(x, y, label, 13, INK, 650)
             + rect(x, y + 9, width, 40, "#ffffff", 8, BORDER)
@@ -55,12 +62,12 @@ def save(path, width, height, frames):
     (ROOT / path).write_text(svg, encoding="utf-8")
 
 
-search = (field(42, 200, "Штрихкод отправления", "Введите или отсканируйте штрихкод", 424)
+search = (field(94, 200, "Штрихкод отправления", "Введите или отсканируйте штрихкод", 372)
           + button(483, 210, "Найти отправление", 183)
-          + button(42, 265, "Загрузить фото", 146, False)
-          + rect(42, 322, 17, 17, "#ffffff", 4, GREEN)
-          + text(69, 336, "Вкладывать автоматически после проверки", 14)
-          + note(42, 354, "Готово к сканированию", "Введите номер с этикетки или поднесите её к сканеру.", 624))
+          + photo_icon(42, 209)
+          + rect(42, 269, 17, 17, "#ffffff", 4, GREEN)
+          + text(69, 283, "Вкладывать автоматически после проверки", 14)
+          + note(42, 306, "Готово к сканированию", "Введите номер с этикетки или поднесите её к сканеру.", 624))
 admission = (text(42, 206, "80001234567893", 24, INK, 700)
              + text(42, 236, "Письмо · 250 г · Индекс назначения 101000")
              + text(42, 277, "Можно обрабатывать", 17, GREEN, 700)
@@ -70,8 +77,9 @@ save("01-operator-workstation.svg", 1500, 514, [
     frame(756, 18, "Карточка отправления", "Обработка", admission),
 ])
 
-unknown = (field(42, 200, "Штрихкод отправления", "IN999999999999", 424)
+unknown = (field(94, 200, "Штрихкод отправления", "IN999999999999", 372)
            + button(483, 210, "Найти отправление", 183)
+           + photo_icon(42, 209)
            + note(42, 278, "Отправление не найдено",
                   "Сверьте номер с этикеткой. Если он верный, проверьте регистрацию.", 624, True))
 packing = (button(42, 183, "Вложить автоматически", 220)

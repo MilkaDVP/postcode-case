@@ -77,15 +77,25 @@ export default function BarcodePhoto({ onSelect, onBusyChange, disabled }: {
     }, 'Читаем номер на этикетке…', 'Не удалось прочитать текст. Введите номер вручную или повторите снимок.')
   }
 
-  return <div className="barcode-photo">
+  return <>
     <input ref={input} hidden type="file" accept="image/*" onChange={event => {
       const file = event.target.files?.[0]
       event.target.value = ''
       if (file) void read(file)
     }} />
-    <button type="button" disabled={disabled || working} onClick={() => input.current?.click()}>Загрузить фото</button>
-    {unreadPhoto && <button type="button" disabled={disabled || working} onClick={() => void readText(unreadPhoto)}>Прочитать номер с фото</button>}
-    {choices.map(code => <button type="button" key={code} disabled={disabled || working} onClick={() => choose(code)}>{code}</button>)}
-    {message && <span role="status">{message}</span>}
-  </div>
+    <button type="button" className="scan-photo-trigger" aria-label="Загрузить фото" title="Загрузить фото"
+      disabled={disabled || working} onClick={() => input.current?.click()}>
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor"
+        strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="3" y="3" width="18" height="18" rx="3" />
+        <circle cx="8.5" cy="8.5" r="1.5" />
+        <path d="m3.2 17 4.1-4.1a2 2 0 0 1 2.8 0l2 2 3.2-3.2a2 2 0 0 1 2.8 0l2.7 2.7" />
+      </svg>
+    </button>
+    {message && <div className="barcode-photo">
+      <span role="status">{message}</span>
+      {unreadPhoto && <button type="button" disabled={disabled || working} onClick={() => void readText(unreadPhoto)}>Прочитать номер с фото</button>}
+      {choices.map(code => <button type="button" key={code} disabled={disabled || working} onClick={() => choose(code)}>{code}</button>)}
+    </div>}
+  </>
 }
