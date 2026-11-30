@@ -176,6 +176,8 @@ searchRouter.get("/", (req, res) => {
     documents: page(documentResults, documents.length),
   };
   repository.appendAuditLog({
+    operatorId: res.locals.operator.id,
+    operatorName: res.locals.operator.name,
     id: randomUUID(),
     eventType: "SEARCHED",
     objectType: "SEARCH",

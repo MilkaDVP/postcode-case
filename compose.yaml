@@ -3,6 +3,10 @@ services:
     build:
       context: .
       target: backend
+    environment:
+      DEMO_ACCOUNT: "${DEMO_ACCOUNT:-1}"
+      SESSION_COOKIE_SECURE: "${SESSION_COOKIE_SECURE:-0}"
+      ALLOW_REGISTRATION: "${ALLOW_REGISTRATION:-1}"
     volumes:
       - postcode-data:/app/backend/data/runtime
     healthcheck:

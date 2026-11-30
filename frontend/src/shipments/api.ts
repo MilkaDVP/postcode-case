@@ -5,7 +5,8 @@ import type {
   UpdateShipmentInput,
 } from './types'
 
-const apiBase = (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:3000').replace(/\/$/, '')
+let csrfToken: string | null = null
+export function setCsrfToken(token: string | null) { csrfToken = token }
 
 interface ApiEnvelope<T> {
   success: true
@@ -38,13 +39,18 @@ export class ApiRequestError extends Error {
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response
   try {
-    response = await fetch(`${apiBase}/api${path}`, {
+    response = await fetch(`/api${path}`, {
       ...init,
-      headers: { 'Content-Type': 'application/json', ...init?.headers },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Postcode-Intent': '1',
+        ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}),
+        ...init?.headers,
+      },
     })
   } catch {
     throw new ApiRequestError(
-      `Не удалось подключиться к серверу ${apiBase}. Проверьте, что backend запущен.`,
+      'Не удалось подключиться. Проверьте соединение и повторите попытку.',
       0,
       'NETWORK_ERROR',
       null,
@@ -54,6 +60,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const body = await response.json().catch(() => null) as ApiEnvelope<T> | ApiErrorEnvelope | null
   if (!response.ok) {
     const error = body && 'error' in body ? body.error : undefined
+    if (error?.code === 'SESSION_REQUIRED') window.dispatchEvent(new Event('postcode-session-ended'))
     throw new ApiRequestError(
       error?.message ?? `Ошибка запроса (${response.status}).`,
       response.status,

@@ -1,3 +1,4 @@
+import { registerOperator } from "./authClient.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import fs from "node:fs";
@@ -22,6 +23,8 @@ test("routing and container endpoints complete assignment and removal", async ()
   await new Promise<void>((resolve) => server.once("listening", resolve));
   const address = server.address() as AddressInfo;
   const baseUrl = `http://127.0.0.1:${address.port}/api`;
+  const operator = await registerOperator(baseUrl, "api-user", "Тестовый оператор");
+  const fetch = operator.fetch;
 
   try {
     const routingResponse = await fetch(`${baseUrl}/routing/resolve`, {
@@ -107,6 +110,9 @@ test("routing and container endpoints complete assignment and removal", async ()
     assert.equal((await cleared.json()).data.sealNumber, null);
     assert.equal(repository.read().containers[0]!.containerModelId, "DEMO-BAG-LARGE");
     assert.ok(repository.read().auditLogs.some((event) => event.description === "Уточнены реквизиты ёмкости"));
+
+    const audit = await fetch(`${baseUrl}/history?objectType=CONTAINER&eventType=UPDATED`);
+    assert.ok((await audit.json()).data.some((event: { operatorName: string }) => event.operatorName === operator.operator.name));
 
     const close = () => fetch(`${baseUrl}/containers/container-001/close`, {
       method: "POST", headers: { "content-type": "application/json" },

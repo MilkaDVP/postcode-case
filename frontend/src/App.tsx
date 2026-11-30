@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { AuthGate } from './Auth'
 import { Containers, DocumentJournal, History } from './dispatch'
 import { NavLink, Route, Routes } from 'react-router-dom'
 import DocumentPreview from './documents/Preview'
@@ -11,7 +13,21 @@ const sections = [
   { path: '/history', label: 'История', icon: 'M3 12a9 9 0 1 1 3 6.7M3 7v5h5m4-5v5l3 2' },
 ]
 
-function AppShell() {
+function AppShell({ name, signOut }: { name: string; signOut: () => Promise<void> }) {
+  const [logoutError, setLogoutError] = useState('')
+  const [leaving, setLeaving] = useState(false)
+  async function leave() {
+    setLeaving(true)
+    setLogoutError('')
+    try {
+      await signOut()
+    } catch (error) {
+      setLogoutError(error instanceof Error ? error.message : 'Не удалось выйти. Повторите попытку.')
+    } finally {
+      setLeaving(false)
+    }
+  }
+
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -27,9 +43,10 @@ function AppShell() {
           <span>Демо-ОПС · рабочая смена</span>
         </div>
         <div className="demo-badge">СИНТЕТИЧЕСКИЕ ДАННЫЕ</div>
-        <div className="operator">
-          <strong>Оператор</strong>
-          <span>Смена 08:00–20:00</span>
+        <div className="operator-session">
+          <strong>{name}</strong>
+          <button type="button" disabled={leaving} onClick={leave}>Выйти</button>
+          {logoutError && <p role="alert">{logoutError}</p>}
         </div>
       </header>
 
@@ -58,4 +75,6 @@ function AppShell() {
   )
 }
 
-export default AppShell
+export default function App() {
+  return <AuthGate>{(operator, signOut) => <AppShell name={operator.name} signOut={signOut} />}</AuthGate>
+}

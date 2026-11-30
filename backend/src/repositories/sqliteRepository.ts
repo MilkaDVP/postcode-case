@@ -1,3 +1,4 @@
+import { OperatorStore } from "../modules/auth/operatorStore.js";
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -13,6 +14,7 @@ import {
 type Row = Record<string, string | number | null>;
 
 export class SqliteRepository {
+  readonly operators: OperatorStore;
   private readonly database: DatabaseSync;
 
   constructor(databaseFile: string, schemaFile: string) {
@@ -51,6 +53,12 @@ export class SqliteRepository {
         COMMIT;
       `);
     }
+    const auditColumns = this.database.prepare("PRAGMA table_info(auditLogs)").all() as { name: string }[];
+    for (const name of ["operatorId", "operatorName"]) {
+      if (!auditColumns.some(column => column.name === name)) {
+        this.database.exec(`ALTER TABLE auditLogs ADD COLUMN ${name} TEXT`);
+      }
+    }
     const containerTypeColumns = this.database.prepare("PRAGMA table_info(containerTypes)").all() as { name: string }[];
     if (!containerTypeColumns.some((column) => column.name === "compatibleMailGroups")) {
       this.database.exec("ALTER TABLE containerTypes ADD COLUMN compatibleMailGroups TEXT NOT NULL DEFAULT '[]'");
@@ -65,6 +73,7 @@ export class SqliteRepository {
     if (!shipmentColumns.some((column) => column.name === "submitterGrossWeightGrams")) {
       this.database.exec("ALTER TABLE shipments ADD COLUMN submitterGrossWeightGrams INTEGER CHECK (submitterGrossWeightGrams >= 0)");
     }
+    this.operators = new OperatorStore(this.database);
     this.initializeClassificationReferences();
   }
 
@@ -136,9 +145,9 @@ export class SqliteRepository {
 
   appendAuditLog(log: AuditLog): void {
     this.database.prepare(`INSERT INTO auditLogs
-      (id, eventType, objectType, objectId, occurredAt, source, changes, description)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
-      .run(log.id, log.eventType, log.objectType, log.objectId, log.occurredAt, log.source, log.changes, log.description);
+      (id, eventType, objectType, objectId, occurredAt, source, changes, description, operatorId, operatorName)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(log.id, log.eventType, log.objectType, log.objectId, log.occurredAt, log.source, log.changes, log.description, log.operatorId ?? null, log.operatorName ?? null);
   }
 
   read(): DatabaseSnapshot {
@@ -253,8 +262,8 @@ export class SqliteRepository {
       "id, documentId, batchId, operatorId, dispatchedAt, createdAt",
       snapshot.dispatches.map((item) => [item.id, item.documentId, item.batchId, item.operatorId, item.dispatchedAt, item.createdAt]));
     this.insertMany("auditLogs",
-      "id, eventType, objectType, objectId, occurredAt, source, changes, description",
-      snapshot.auditLogs.map((item) => [item.id, item.eventType, item.objectType, item.objectId, item.occurredAt, item.source, item.changes, item.description]));
+      "id, eventType, objectType, objectId, occurredAt, source, changes, description, operatorId, operatorName",
+      snapshot.auditLogs.map((item) => [item.id, item.eventType, item.objectType, item.objectId, item.occurredAt, item.source, item.changes, item.description, item.operatorId ?? null, item.operatorName ?? null]));
   }
 
   private insertMany(table: string, columns: string, rows: (string | number | null)[][]): void {
