@@ -59,13 +59,20 @@ test("unknown latest operation requires review", () => {
   assert.ok(result.issues.some((issue) => issue.code === "UNKNOWN_LAST_OPERATION"));
 });
 
-test("return requires a customer-approved ground even when reason and operation exist", () => {
+test("return requires a trusted operation with the same configured ground", () => {
   const data = structuredClone(seed);
   const shipment = { ...data.shipments.find((item) => item.id === "c2-row-2")! };
-
-  const result = checkShipmentEligibility(shipment, data);
-  assert.equal(result.status, "NEEDS_REVIEW");
-  assert.ok(result.issues.some((issue) => issue.code === "RETURN_GROUND_UNCONFIRMED"));
+  const operation = data.operations.find((item) => item.shipmentId === shipment.id)!;
+  assert.equal(checkShipmentEligibility(shipment, data).status, "ELIGIBLE");
+  for (const reason of [null, "Другая причина"]) {
+    operation.reason = reason;
+    const result = checkShipmentEligibility(shipment, data);
+    assert.equal(result.status, "NEEDS_REVIEW");
+    assert.ok(result.issues.some(issue => issue.code === "RETURN_GROUND_UNCONFIRMED"));
+  }
+  operation.reason = shipment.returnReason;
+  operation.source = "WORKBOOK_DEMO";
+  assert.equal(checkShipmentEligibility(shipment, data).status, "NEEDS_REVIEW");
 });
 
 test("forwarding without current destination details requires review", () => {

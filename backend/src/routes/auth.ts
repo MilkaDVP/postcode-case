@@ -21,7 +21,7 @@ function openSession(req: Request, res: Response, operator: Operator, status: nu
   repository.operators.endSession(cookie(req));
   const { token, maxAge, session } = repository.operators.createSession(operator);
   res.cookie(cookieName, token, { ...cookieOptions, maxAge });
-  res.status(status).json({ success: true, data: session });
+  res.status(status).json({ success: true, data: { ...session, demoData: repository.hasTestData() } });
 }
 
 function requireIntent(req: Request): void {
@@ -55,7 +55,8 @@ authRouter.use((_req, res, next) => {
   next();
 });
 authRouter.get("/session", (req, res) => {
-  res.json({ success: true, data: repository.operators.getSession(cookie(req)) });
+  const session = repository.operators.getSession(cookie(req));
+  res.json({ success: true, data: session ? { ...session, demoData: repository.hasTestData() } : null });
 });
 authRouter.post("/register", makeAttemptLimit(10), async (req, res) => {
   requireIntent(req);

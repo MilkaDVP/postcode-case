@@ -1,3 +1,4 @@
+import Brand from './Brand'
 import { useState } from 'react'
 import { AuthGate } from './Auth'
 import { Containers, DocumentJournal, History } from './dispatch'
@@ -5,6 +6,7 @@ import { NavLink, Route, Routes } from 'react-router-dom'
 import DocumentPreview from './documents/Preview'
 import ShipmentWorkbench from './shipments/ShipmentWorkbench'
 import './App.css'
+import './operator-ui.css'
 
 const sections = [
   { path: '/', label: 'Обработка', icon: 'M8 3H4a1 1 0 0 0-1 1v4m13-5h4a1 1 0 0 1 1 1v4M3 16v4a1 1 0 0 0 1 1h4m13-5v4a1 1 0 0 1-1 1h-4M7 12h10' },
@@ -13,7 +15,7 @@ const sections = [
   { path: '/history', label: 'История', icon: 'M3 12a9 9 0 1 1 3 6.7M3 7v5h5m4-5v5l3 2' },
 ]
 
-function AppShell({ name, signOut }: { name: string; signOut: () => Promise<void> }) {
+function AppShell({ name, demoData, signOut }: { name: string; demoData: boolean; signOut: () => Promise<void> }) {
   const [logoutError, setLogoutError] = useState('')
   const [leaving, setLeaving] = useState(false)
   async function leave() {
@@ -31,18 +33,11 @@ function AppShell({ name, signOut }: { name: string; signOut: () => Promise<void
   return (
     <div className="app-shell">
       <header className="topbar">
-        <div className="brand">
-          <div className="brand-mark">П</div>
-          <div>
-            <span className="brand-kicker">PostCode</span>
-            <strong>Исходящая почта</strong>
-          </div>
-        </div>
+        <Brand />
         <div className="office">
           <strong>ОПС 620000</strong>
-          <span>Демо-ОПС · рабочая смена</span>
+          {demoData && <span className="demo-context">Тестовые данные</span>}
         </div>
-        <div className="demo-badge">СИНТЕТИЧЕСКИЕ ДАННЫЕ</div>
         <div className="operator-session">
           <strong>{name}</strong>
           <button type="button" disabled={leaving} onClick={leave}>Выйти</button>
@@ -76,5 +71,5 @@ function AppShell({ name, signOut }: { name: string; signOut: () => Promise<void
 }
 
 export default function App() {
-  return <AuthGate>{(operator, signOut) => <AppShell name={operator.name} signOut={signOut} />}</AuthGate>
+  return <AuthGate>{(operator, signOut, demoData) => <AppShell name={operator.name} demoData={demoData} signOut={signOut} />}</AuthGate>
 }

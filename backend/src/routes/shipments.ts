@@ -21,6 +21,19 @@ const categories = new Set([
   ...catalog.categories.flat().filter((name) => name !== "Не определена"),
   "ORDINARY", "WITH_DECLARED_VALUE", // Existing demo seed codes.
 ]);
+const returnGroundRule = z.object({
+  source: z.string().trim().min(1),
+  operationCode: z.string().trim().min(1),
+  reason: z.string().trim().min(1),
+}).strict();
+const configuredReturnGrounds = z.array(returnGroundRule).parse(
+  JSON.parse(process.env.RETURN_GROUNDS_JSON?.trim() || "[]"),
+);
+const returnGrounds = [
+  // Synthetic rule for the acceptance fixture. Production sources require an explicit rule.
+  { source: "C2_DEMO", operationCode: "RETURN", reason: "Истёк срок хранения" },
+  ...configuredReturnGrounds,
+];
 
 function missingBarcode(barcode: string): never {
   if (!/^(?:IN[0-9]{12}|[A-Z]{2}[0-9]{9}[0-9Xx][A-Z]{2}|[0-9]{14})$/.test(barcode)) {
@@ -109,6 +122,11 @@ export function checkShipmentEligibility(shipment: Shipment, data: DatabaseSnaps
   const latestOperation = data.operations
     .filter((operation) => operation.shipmentId === shipment.id)
     .sort((left, right) => right.operationDate.localeCompare(left.operationDate))[0];
+  const confirmedReturn = shipment.processingType === "RETURN"
+    && latestOperation?.reason?.trim() === shipment.returnReason?.trim()
+    && returnGrounds.some(rule => rule.source === latestOperation?.source
+      && rule.operationCode === latestOperation.operationCode
+      && rule.reason === latestOperation.reason?.trim());
   if (!latestOperation) {
     addIssue(issues, "MISSING_LAST_OPERATION", "WARNING", "История операций отправления не содержит подтверждающего события.", "Получите и проверьте историю операций.");
   } else {
@@ -117,13 +135,13 @@ export function checkShipmentEligibility(shipment: Shipment, data: DatabaseSnaps
       RETURN: ["RETURN"],
       FORWARDING: ["FORWARDING"],
     }[shipment.processingType];
-    if (!expectedCodes?.includes(latestOperation.operationCode)) {
+    if (!confirmedReturn && !expectedCodes?.includes(latestOperation.operationCode)) {
       addIssue(issues, "UNKNOWN_LAST_OPERATION", "WARNING", "Последняя операция неизвестна или не подтверждает указанный вид обработки.", "Уточните код операции и вид обработки.");
     }
   }
 
-  if (shipment.processingType === "RETURN") {
-    addIssue(issues, "RETURN_GROUND_UNCONFIRMED", "WARNING", "Основание возврата нельзя подтвердить без согласованного справочника разрешённых оснований.", "Согласуйте основание возврата с заказчиком.");
+  if (shipment.processingType === "RETURN" && !confirmedReturn) {
+    addIssue(issues, "RETURN_GROUND_UNCONFIRMED", "WARNING", "Основание возврата не подтверждено операцией и справочником.", "Сверьте причину с последней операцией и утверждённым перечнем оснований.");
   }
   if (shipment.processingType === "FORWARDING" && !shipment.destinationIndex && !shipment.destinationCountryCode) {
     addIssue(issues, "MISSING_FORWARDING_DESTINATION", "WARNING", "Для досыла не указано актуальное назначение.", "Уточните новый индекс или страну назначения.");

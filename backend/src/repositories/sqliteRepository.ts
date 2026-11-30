@@ -78,11 +78,15 @@ export class SqliteRepository {
   }
 
   private initializeClassificationReferences(): void {
-    const existing = this.database.prepare("SELECT COUNT(*) AS count FROM mail_ranks").get() as { count: number };
-    if (existing.count > 0) return;
+    const ranksExist = this.database.prepare("SELECT 1 FROM mail_ranks LIMIT 1");
+    if (ranksExist.get()) return;
 
     this.database.exec("BEGIN IMMEDIATE");
     try {
+      if (ranksExist.get()) {
+        this.database.exec("COMMIT");
+        return;
+      }
       const addRank = this.database.prepare("INSERT INTO mail_ranks (code, name, allowedMailTypes) VALUES (?, ?, ?)");
       for (const rank of mailRanks) addRank.run(rank.code, rank.name, rank.allowedMailTypes);
 
@@ -119,6 +123,13 @@ export class SqliteRepository {
       FROM auditLogs
       WHERE instr(objectId, ?) OR instr(COALESCE(description, ''), ?) OR instr(occurredAt, ?)
       ORDER BY occurredAt DESC, id DESC LIMIT 200`).all(query, query, query);
+  }
+
+  hasTestData(): boolean {
+    const row = this.database.prepare(
+      "SELECT EXISTS(SELECT 1 FROM shipments WHERE sourceSystem IN ('DEMO', 'C2_DEMO', 'WORKBOOK_DEMO')) AS present",
+    ).get() as { present: number };
+    return row.present === 1;
   }
 
   getReferenceData() {

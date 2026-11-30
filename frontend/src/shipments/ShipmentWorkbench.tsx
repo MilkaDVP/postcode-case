@@ -92,20 +92,6 @@ function errorText(error: unknown): { message: string; code?: string } {
   return { message: error instanceof Error ? error.message : 'Не удалось выполнить запрос.' }
 }
 
-function AppSteps({ hasShipment }: { hasShipment: boolean }) {
-  return (
-    <div className="process-progress" aria-label="Этапы обработки">
-      <div className={`progress-step ${hasShipment ? 'complete' : 'active'}`}><b>{hasShipment ? '✓' : '1'}</b><span>Сканирование</span></div>
-      <div className="progress-line" />
-      <div className={`progress-step ${hasShipment ? 'active' : ''}`}><b>2</b><span>Проверка</span></div>
-      <div className="progress-line" />
-      <div className="progress-step"><b>3</b><span>Комплектация</span></div>
-      <div className="progress-line" />
-      <div className="progress-step"><b>4</b><span>Документы</span></div>
-    </div>
-  )
-}
-
 export default function ShipmentWorkbench() {
   const [params] = useSearchParams()
   const [barcode, setBarcode] = useState(() => params.get('barcode') ?? '')
@@ -113,6 +99,11 @@ export default function ShipmentWorkbench() {
   const [operations, setOperations] = useState<ShipmentOperation[]>([])
   const [eligibility, setEligibility] = useState<EligibilityResult | null>(null)
   const [busy, setBusy] = useState<BusyAction>(null)
+  const [photoBusy, setPhotoBusy] = useState(false)
+  const [photoRevision, setPhotoRevision] = useState(0)
+  const [quickScan, setQuickScan] = useState(false)
+  const [assignment, setAssignment] = useState<{ barcode: string; mass: number } | null>(null)
+  const [assignmentError, setAssignmentError] = useState<ReturnType<typeof errorText> | null>(null)
   const [searchError, setSearchError] = useState<{ message: string; code?: string } | null>(null)
   const [operationsError, setOperationsError] = useState('')
   const [eligibilityError, setEligibilityError] = useState('')
@@ -121,6 +112,7 @@ export default function ShipmentWorkbench() {
   const [saveError, setSaveError] = useState<{ message: string; code?: string } | null>(null)
   const [saveSuccess, setSaveSuccess] = useState('')
   const barcodeInput = useRef<HTMLInputElement>(null)
+  const searchInFlight = useRef(false)
   const editForm = useRef<HTMLFormElement>(null)
   useEffect(() => {
     if (editOpen) editForm.current?.querySelector<HTMLElement>('select, input')?.focus()
@@ -144,11 +136,11 @@ export default function ShipmentWorkbench() {
       setOperationsError(errorText(operationResult.reason).message)
     }
 
-    if (!runCheck) return found
+    if (!runCheck) return null
     if (eligibilityResult.status === 'rejected') {
       setEligibilityError(errorText(eligibilityResult.reason).message)
       setEligibility(null)
-      return found
+      return null
     }
 
     if (eligibilityResult.value) {
@@ -157,20 +149,22 @@ export default function ShipmentWorkbench() {
         // The check endpoint also persists the calculated status and route.
         const refreshed = await shipmentApi.getByBarcode(found.barcode)
         setShipment(refreshed)
-        return refreshed
       } catch {
         setShipment(found)
-        return found
       }
+      return eligibilityResult.value
     }
 
     setEligibility(null)
-    return found
+    return null
   }
 
   async function findShipment(event?: FormEvent) {
     event?.preventDefault()
+    if (busy || photoBusy || searchInFlight.current) return
     const value = barcode.trim()
+    setAssignment(null)
+    setAssignmentError(null)
     setSearchError(null)
     setSaveError(null)
     setSaveSuccess('')
@@ -188,19 +182,35 @@ export default function ShipmentWorkbench() {
       return
     }
 
+    searchInFlight.current = true
+    setPhotoRevision(revision => revision + 1)
     setBusy('search')
     try {
       const found = await shipmentApi.getByBarcode(value)
       setShipment(found)
-      await loadRelatedData(found, found.status !== 'DISPATCHED' && !found.activeContainerId)
+      const check = await loadRelatedData(found, found.status !== 'DISPATCHED' && !found.activeContainerId)
+      if (quickScan && check?.eligible) {
+        try {
+          const { container } = await shipmentApi.autoAssign(found.id)
+          setAssignment({ barcode: container.barcode || container.id, mass: container.grossWeightGrams })
+          setShipment(current => current ? { ...current, activeContainerId: container.id, status: 'ASSIGNED' } : current)
+          setBarcode('')
+        } catch (error) {
+          setAssignmentError(errorText(error))
+        }
+      }
     } catch (error) {
       const details = errorText(error)
       setSearchError(details)
     } finally {
+      searchInFlight.current = false
       setBusy(null)
-      barcodeInput.current?.focus()
     }
   }
+
+  useEffect(() => {
+    if (busy === null && !editOpen) barcodeInput.current?.focus()
+  }, [busy, editOpen])
 
   async function recheckShipment() {
     if (!shipment) return
@@ -303,37 +313,40 @@ export default function ShipmentWorkbench() {
         </div>
       </div>
 
-      <AppSteps hasShipment={Boolean(shipment)} />
-
       <section className="search-card">
         <div className="workbench-heading">
           <div>
             <h2>Найти отправление</h2>
-            <p className="section-description">Для поиска введите штрихкод и нажмите Enter.</p>
           </div>
-          <span className="scan-hint"><kbd>Enter</kbd> для поиска</span>
         </div>
         <form className="scan-row" onSubmit={findShipment}>
           <label className="barcode-label" htmlFor="shipment-barcode">Штрихкод отправления</label>
+          <BarcodePhoto key={photoRevision} disabled={busy !== null} onBusyChange={setPhotoBusy} onSelect={value => {
+            setBarcode(value)
+            setSearchError(null)
+            barcodeInput.current?.focus()
+          }} />
           <input
             ref={barcodeInput}
             id="shipment-barcode"
+            className="scan-input"
             value={barcode}
             onChange={(event) => setBarcode(event.target.value)}
-            placeholder="Введите или отсканируйте штрихкод"
+            placeholder="Номер с этикетки"
             aria-label="Штрихкод отправления"
             autoComplete="off"
             autoFocus
-            disabled={busy !== null}
+            readOnly={busy !== null || photoBusy}
           />
-          <button type="submit" disabled={busy !== null}>{busy === 'search' ? 'Ищем…' : 'Найти отправление'}</button>
+          <button className="primary-action scan-submit" type="submit" disabled={busy !== null || photoBusy}>{busy === 'search' ? 'Обрабатываем…' : 'Найти отправление'}</button>
         </form>
-
-        <BarcodePhoto disabled={busy !== null} onSelect={value => {
-          setBarcode(value)
-          setSearchError(null)
-          barcodeInput.current?.focus()
-        }} />
+        <label className="quick-scan">
+          <input type="checkbox" checked={quickScan} disabled={busy !== null || photoBusy} onChange={event => {
+            setQuickScan(event.target.checked)
+            if (event.target.checked) barcodeInput.current?.focus()
+          }} />
+          Вкладывать автоматически после проверки
+        </label>
 
         {searchError && (
           <div className="alert alert-error" role="alert">
@@ -390,7 +403,6 @@ export default function ShipmentWorkbench() {
             <section className={`eligibility eligibility-${(eligibility?.status ?? shipment.eligibilityStatus).toLowerCase()}`} aria-live="polite">
               <div className="eligibility-heading">
                 <div>
-                  <span className="eyebrow">РЕЗУЛЬТАТ ПРОВЕРКИ</span>
                   <h4>{eligibilityLabels[eligibility?.status ?? shipment.eligibilityStatus]}</h4>
                 </div>
                 {!cannotEdit && <button className="button-secondary button-compact" type="button" onClick={recheckShipment} disabled={busy !== null}>
@@ -411,23 +423,25 @@ export default function ShipmentWorkbench() {
                 </ul>
               ) : dispatched ? (
                 <p className="eligibility-note">Передача водителю завершена.</p>
+              ) : assignment ? (
+                <p className="eligibility-note" role="status">
+                  Вложено в ёмкость {assignment.barcode} · {assignment.mass.toLocaleString('ru-RU')} г брутто.{' '}
+                  <Link to={'/containers?shipment='+encodeURIComponent(shipment.id)+'&barcode='+encodeURIComponent(shipment.barcode)}>К ёмкостям</Link>
+                </p>
               ) : alreadyAssigned ? (
                 <p className="eligibility-note">Отправление уже вложено. Проверьте состав в разделе «Ёмкости».</p>
-              ) : eligibility ? (
-                <p className="eligibility-note">{shipment.containerDirectionId
-                  ? 'Проверка пройдена. Теперь можно подобрать ёмкость.'
-                  : 'Допуск подтверждён. Уточните направление перед подбором ёмкости.'}</p>
-              ) : (
+              ) : eligibility ? null : (
                 <p className="eligibility-note">Показывается сохранённый статус. Запустите проверку, чтобы получить актуальные причины и рекомендации.</p>
               )}
-              {shipment && eligibility?.eligible && !shipment.activeContainerId && <Link className="primary-action" to={'/containers?shipment='+encodeURIComponent(shipment.id)+'&barcode='+encodeURIComponent(shipment.barcode)}>{shipment.containerDirectionId ? 'Перейти к комплектации' : 'Проверить направление'}</Link>}
+              {assignmentError && <p className="inline-message inline-error" role="alert">{assignmentError.message}</p>}
+              {!busy && eligibility?.eligible && !shipment.activeContainerId && <Link className="primary-action" to={'/containers?shipment='+encodeURIComponent(shipment.id)+'&barcode='+encodeURIComponent(shipment.barcode)}>{shipment.containerDirectionId ? 'Подобрать ёмкость' : 'Уточнить направление'}</Link>}
               {canCorrect && !cannotEdit && !editOpen && <button className="primary-action" type="button" onClick={beginEdit}>Исправить реквизиты</button>}
-              {eligibility && <small className="checked-at">Проверено: {formatDate(eligibility.checkedAt)}</small>}
+              {eligibility && !eligibility.eligible && <small className="checked-at">Проверено: {formatDate(eligibility.checkedAt)}</small>}
             </section>
 
             <section className="operation-panel">
               <div className="operation-heading">
-                <div><span className="eyebrow">ОПЕРАЦИОННЫЕ ДАННЫЕ</span><h4>Последняя операция</h4></div>
+                <div><h4>Последняя операция</h4></div>
                 <span className="operation-count">{operations.length} {operations.length === 1 ? 'операция' : operations.length > 1 && operations.length < 5 ? 'операции' : 'операций'}</span>
               </div>
               {operationsError ? (
@@ -435,7 +449,7 @@ export default function ShipmentWorkbench() {
               ) : latestOperation ? (
                 <div className="latest-operation">
                   <span className="operation-dot" aria-hidden="true" />
-                  <div><strong>{latestOperation.operationName}</strong><span>{latestOperation.operationCode}{latestOperation.reason ? ` · ${latestOperation.reason}` : ''}</span></div>
+                  <div><strong>{latestOperation.operationName}</strong>{latestOperation.reason && <span>{latestOperation.reason}</span>}</div>
                   <time dateTime={latestOperation.operationDate}>{formatDate(latestOperation.operationDate)}</time>
                 </div>
               ) : (
@@ -458,7 +472,7 @@ export default function ShipmentWorkbench() {
 
             <section className="edit-panel">
               <div className="edit-heading">
-                <div><span className="eyebrow">РЕКВИЗИТЫ</span><h4>Данные отправления</h4></div>
+                <div><h4>Данные отправления</h4></div>
                 {!editOpen && (
                   <button className="button-secondary" type="button" onClick={beginEdit} disabled={cannotEdit} title={alreadyAssigned ? 'Сначала исключите отправление из открытой ёмкости' : dispatched ? 'Переданное отправление нельзя менять' : undefined}>
                     Изменить данные
