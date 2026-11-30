@@ -6,7 +6,7 @@ import { request, setCsrfToken } from './shipments/api'
 import './auth.css'
 
 type Operator = { id: string; name: string; login: string }
-type Session = { operator: Operator; csrfToken: string; demoData: boolean }
+type Session = { operator: Operator; csrfToken: string; demoData: boolean; assistantCodes?: string[] }
 
 function nextPath(value: unknown): string {
   if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || value.includes('\\')) return '/'
@@ -16,7 +16,7 @@ function nextPath(value: unknown): string {
     : '/'
 }
 
-export function AuthGate({ children }: { children: (operator: Operator, signOut: () => Promise<void>, demoData: boolean) => ReactNode }) {
+export function AuthGate({ children }: { children: (session: Session, signOut: () => Promise<void>) => ReactNode }) {
   const location = useLocation()
   const [session, setSession] = useState<Session | null | undefined>(undefined)
   const [failed, setFailed] = useState(false)
@@ -50,11 +50,11 @@ export function AuthGate({ children }: { children: (operator: Operator, signOut:
   if (!session) return <AuthForm key={location.pathname} register={location.pathname === '/register'} next={destination} expired={expired}
     onSuccess={value => { setExpired(false); apply(value) }} />
 
-  return children(session.operator, async () => {
+  return children(session, async () => {
     await request('/auth/logout', { method: 'POST' })
     setExpired(false)
     apply(null)
-  }, session.demoData)
+  })
 }
 
 function AuthForm({ register, next, expired, onSuccess }: {

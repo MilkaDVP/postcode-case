@@ -7,6 +7,10 @@ services:
       DEMO_ACCOUNT: "${DEMO_ACCOUNT:-1}"
       SESSION_COOKIE_SECURE: "${SESSION_COOKIE_SECURE:-0}"
       ALLOW_REGISTRATION: "${ALLOW_REGISTRATION:-1}"
+      GIGACHAT_AUTH_KEY: "${GIGACHAT_AUTH_KEY:-}"
+      GIGACHAT_SCOPE: "${GIGACHAT_SCOPE:-GIGACHAT_API_PERS}"
+      GIGACHAT_MODEL: "${GIGACHAT_MODEL:-GigaChat-3-Lightning}"
+      NODE_EXTRA_CA_CERTS: "${NODE_EXTRA_CA_CERTS:-}"
     volumes:
       - postcode-data:/app/backend/data/runtime
     healthcheck:

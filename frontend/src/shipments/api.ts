@@ -4,6 +4,7 @@ import type {
   ShipmentOperation,
   UpdateShipmentInput,
 } from './types'
+import type { ContainerDetails } from '@postcode/contracts'
 
 let csrfToken: string | null = null
 export function setCsrfToken(token: string | null) { csrfToken = token }
@@ -84,6 +85,12 @@ export const shipmentApi = {
 
   checkEligibility: (shipmentId: string) =>
     request<EligibilityResult>(`/shipments/${encodeURIComponent(shipmentId)}/eligibility-check`, { method: 'POST' }),
+
+  autoAssign: (shipmentId: string) =>
+    request<{ container: ContainerDetails; created: boolean }>('/containers/auto-assign', {
+      method: 'POST',
+      body: JSON.stringify({ shipmentId }),
+    }),
 
   update: (shipmentId: string, input: UpdateShipmentInput) =>
     request<Shipment>(`/shipments/${encodeURIComponent(shipmentId)}`, {

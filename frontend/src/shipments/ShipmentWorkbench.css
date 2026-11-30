@@ -652,3 +652,15 @@
     flex-direction: column;
   }
 }
+.quick-scan {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  margin-top: 12px;
+  font-size: .9rem;
+  cursor: pointer;
+}
+
+.quick-scan input { margin: 0; width: 18px; height: 18px; accent-color: #126963; }
+.operator-assistant { margin-top: 12px; }

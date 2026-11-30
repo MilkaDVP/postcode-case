@@ -2,7 +2,7 @@ import './container-details.css'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { ApiRequestError, request } from './shipments/api'
+import { ApiRequestError, request, shipmentApi } from './shipments/api'
 import { InvoiceTemplate, LabelTemplate } from './documents/templates'
 import type { InvoiceData, LabelData } from './documents/templates'
 import type {
@@ -190,9 +190,8 @@ export function Containers() {
     action.setMessage('Изменения сохранены')
   }
   async function autoAssign() {
-    const { container, created } = await request<{ container: Container; created: boolean }>(
-      '/containers/auto-assign', post({ shipmentId }),
-    )
+    if (!shipmentId) return
+    const { container, created } = await shipmentApi.autoAssign(shipmentId)
     list.reload()
     shipmentLoad.reload()
     action.setMessage(`Отправление ${shipmentBarcode} вложено в ${created ? 'новую' : 'открытую'} ёмкость ${container.barcode || container.id}. Брутто ${container.grossWeightGrams} г.`)
